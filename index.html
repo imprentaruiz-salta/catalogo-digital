@@ -436,9 +436,15 @@ body.has-ruiz .ruiz-contact-label{display:block;font-size:11px;font-weight:800;c
 body.catalog-libreria-ruiz .ruiz-mothers-banner{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:calc(150px + env(safe-area-inset-bottom));width:min(440px,calc(100vw - 28px));z-index:850;opacity:0;visibility:hidden;transform:translateY(14px) scale(.98);pointer-events:none;animation:ruizMothersDayCycle 60s linear infinite}
 body.catalog-libreria-ruiz .ruiz-mothers-banner.is-dismissed,body.catalog-libreria-ruiz .ruiz-mothers-banner.is-expired{display:none!important;animation:none!important}
 body.catalog-libreria-ruiz .ruiz-mothers-banner img{display:block;width:100%;height:auto;border-radius:16px;box-shadow:0 12px 38px rgba(16,42,67,.28)}
+body.catalog-libreria-ruiz .ruiz-mothers-banner video{display:block;width:100%;height:auto;max-height:48vh;object-fit:contain;border-radius:16px;background:#14212a;box-shadow:0 12px 38px rgba(16,42,67,.28)}
+body.catalog-libreria-ruiz .ruiz-mothers-banner video[hidden],body.catalog-libreria-ruiz .ruiz-mothers-banner img[hidden]{display:none!important}
+body.catalog-libreria-ruiz .ruiz-mothers-banner.is-presenter-intro{opacity:1;visibility:visible;transform:none;pointer-events:auto;animation:none}
+body.catalog-libreria-ruiz .ruiz-mothers-banner.is-presenter-intro img{display:none}
+body.catalog-libreria-ruiz .ruiz-mothers-banner .ruiz-presenter-sound{position:absolute;z-index:3;left:9px;bottom:9px;min-height:38px;padding:8px 13px;border:1px solid rgba(255,255,255,.8);border-radius:999px;background:rgba(16,42,67,.86);color:#fff;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.22);pointer-events:auto}
+body.catalog-libreria-ruiz .ruiz-mothers-banner .ruiz-presenter-sound[hidden]{display:none}
 body.catalog-libreria-ruiz .ruiz-mothers-banner-close{position:absolute;z-index:2;top:7px;right:7px;width:34px;height:34px;border:1px solid rgba(255,255,255,.85);border-radius:50%;background:rgba(16,42,67,.78);color:#fff;font-size:23px;line-height:1;cursor:pointer;pointer-events:auto;box-shadow:0 2px 8px rgba(0,0,0,.2)}
 body.catalog-libreria-ruiz .ruiz-mothers-banner-close:hover{background:rgba(16,42,67,.96)}
-@media(max-width:480px){body.catalog-libreria-ruiz .ruiz-mothers-banner{right:12px;bottom:calc(210px + env(safe-area-inset-bottom));width:min(320px,calc(100vw - 24px));max-height:calc(100dvh - 230px);overflow:hidden;border-radius:16px}body.catalog-libreria-ruiz .ruiz-mothers-banner img{width:100%;height:auto;max-height:calc(100dvh - 230px);object-fit:contain;object-position:center bottom}}
+@media(max-width:480px){body.catalog-libreria-ruiz .ruiz-mothers-banner{right:12px;bottom:calc(210px + env(safe-area-inset-bottom));width:min(320px,calc(100vw - 24px));max-height:calc(100dvh - 230px);overflow:hidden;border-radius:16px}body.catalog-libreria-ruiz .ruiz-mothers-banner img{width:100%;height:auto;max-height:calc(100dvh - 230px);object-fit:contain;object-position:center bottom}body.catalog-libreria-ruiz .ruiz-mothers-banner video{max-height:calc(100dvh - 230px)}}
 @media(prefers-reduced-motion:reduce){body.catalog-libreria-ruiz .ruiz-mothers-banner{animation:none;opacity:1;visibility:visible;transform:none}}
 
 /* Redes sociales de Librería Ruíz — enlace a Instagram */
@@ -1312,9 +1318,11 @@ form.addEventListener('submit',async function(e){e.preventDefault();var q=input.
 {% endif %}
 {% if catalogo.slug != 'renas-beauty' %}
 {% if catalogo.slug == 'libreria-ruiz' %}
-<aside class="ruiz-mothers-banner" id="ruizMothersBanner" aria-hidden="false" aria-label="Un escritorio más ordenado. Placa promocional de Librería Ruíz.">
+<aside class="ruiz-mothers-banner is-presenter-intro" id="ruizMothersBanner" aria-hidden="false" aria-label="Presentación de bienvenida de Librería Ruíz.">
   <button class="ruiz-mothers-banner-close" id="ruizMothersBannerClose" type="button" aria-label="Cerrar placa">×</button>
-  <img src="/static/libreria_popup_30s_1_20261126.png" alt="Un escritorio más ordenado. Librería Ruíz." loading="eager">
+  <video id="ruizPresenterIntroVideo" src="/static/presentadora-libreria-ruiz-welcome.mp4" autoplay muted playsinline preload="auto" aria-label="Presentadora de Librería Ruíz dando la bienvenida"></video>
+  <button class="ruiz-presenter-sound" id="ruizPresenterSound" type="button" aria-label="Activar la voz de la presentadora">🔊 Activar voz</button>
+  <img src="/static/libreria_popup_30s_1_20261126.png" alt="Un escritorio más ordenado. Librería Ruíz." loading="eager" hidden>
 </aside>
 {% endif %}
 <!-- FLOAT CART -->
@@ -2336,7 +2344,33 @@ document.addEventListener('keydown',function(event){if(event.key==='Escape')clos
     if(imagen.getAttribute('src')!==src)imagen.setAttribute('src',src);
     imagen.alt=dato[1]+'. Librería Ruíz. Placa flotante por 30 segundos.';banner.setAttribute('aria-label',dato[1]+'. Placa flotante promocional de Librería Ruíz, visible durante 30 segundos.');
   }
-  if(closeButton)closeButton.addEventListener('click',function(){banner.classList.add('is-dismissed');});
+  var introVideo=document.getElementById('ruizPresenterIntroVideo');
+  var soundButton=document.getElementById('ruizPresenterSound');
+  var introActive=!!introVideo;
+  var introStarted=false;
+  function finishPresenterIntro(){
+    if(!introActive)return;
+    introActive=false;
+    if(introVideo){introVideo.pause();introVideo.hidden=true;}
+    var dailyImage=banner.querySelector('img');if(dailyImage)dailyImage.hidden=false;
+    if(soundButton)soundButton.hidden=true;
+    banner.classList.remove('is-presenter-intro');
+    actualizarPlacaFlotante();
+  }
+  if(closeButton)closeButton.addEventListener('click',function(){if(introVideo)introVideo.pause();banner.classList.add('is-dismissed');});
+  if(introVideo){
+    introVideo.muted=true;
+    introVideo.addEventListener('ended',finishPresenterIntro,{once:true});
+    introVideo.addEventListener('error',finishPresenterIntro,{once:true});
+    var startPromise=introVideo.play();
+    if(startPromise&&startPromise.then)startPromise.then(function(){introStarted=true;}).catch(function(){if(soundButton)soundButton.textContent='▶ Ver bienvenida';});
+    if(soundButton)soundButton.addEventListener('click',function(){
+      if(!introActive)return;
+      if(!introStarted){introVideo.muted=false;introVideo.play().then(function(){introStarted=true;soundButton.textContent='🔇 Silenciar';}).catch(function(){soundButton.textContent='▶ Ver bienvenida';});return;}
+      introVideo.muted=!introVideo.muted;
+      soundButton.textContent=introVideo.muted?'🔊 Activar voz':'🔇 Silenciar';
+    });
+  }
   actualizarPlacaFlotante();window.setInterval(actualizarPlacaFlotante,60000);
 })();
 </script>
