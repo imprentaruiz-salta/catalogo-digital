@@ -117,21 +117,41 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:17px 8px}.cod
 
 {% if producto.codigo == 'BORRADOR-PIZARRA-FIELTRO-2026' %}
 <style>
-.borrador-galeria {display:flex;align-items:center;justify-content:center;gap:12px;margin:10px auto 16px;font-size:14px;color:#235a3a}
-.borrador-galeria button {border:1px solid #cadbd0;background:white;color:#235a3a;border-radius:20px;padding:8px 12px;font-weight:700;cursor:pointer}
-.borrador-video {background:#f5faf7;border:1px solid #dcece1;border-radius:14px;padding:14px;margin:18px 0}
-.borrador-video h2 {font-size:16px;margin:0 0 8px;color:#235a3a}.borrador-video video {width:100%;max-height:70vh;object-fit:contain;background:white;border-radius:10px}.borrador-video small{display:block;color:#555;margin-top:7px}
+.borrador-galeria{display:flex;align-items:center;justify-content:center;gap:12px;margin:10px auto 4px;font-size:14px;color:#235a3a;flex-wrap:wrap}
+.borrador-galeria button{border:1px solid #cadbd0;background:#fff;color:#235a3a;border-radius:20px;padding:8px 12px;font-weight:700;cursor:pointer;min-height:42px}
+.borrador-galeria button:focus-visible,.borrador-ampliar button:focus-visible,.borrador-ampliar img:focus-visible{outline:3px solid #2d7d46;outline-offset:3px}
+.borrador-galeria-ayuda{text-align:center;color:#587363;font-size:13px;margin:4px 0 14px}
+#qrPhoto.borrador-zoomable{cursor:zoom-in}
+.borrador-lb{position:fixed;inset:0;z-index:10000;background:rgba(12,18,14,.94);display:none;align-items:center;justify-content:center;padding:18px;box-sizing:border-box}
+.borrador-lb.open{display:flex}
+.borrador-lb-panel{position:relative;width:min(100%,1100px);height:min(92vh,920px);display:flex;align-items:center;justify-content:center}
+.borrador-lb img{display:block;max-width:calc(100% - 116px);max-height:100%;width:auto;height:auto;object-fit:contain;background:#fff;border-radius:12px}
+.borrador-lb button{position:absolute;border:1px solid rgba(255,255,255,.55);background:rgba(255,255,255,.96);color:#1e3525;font-weight:800;cursor:pointer;box-shadow:0 2px 12px #0005}
+.borrador-lb-close{top:8px;right:8px;border-radius:50%;width:44px;height:44px;font-size:26px;z-index:2}
+.borrador-lb-prev,.borrador-lb-next{top:50%;transform:translateY(-50%);border-radius:50%;width:48px;height:48px;font-size:28px}
+.borrador-lb-prev{left:4px}.borrador-lb-next{right:4px}
+.borrador-lb-count{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);padding:7px 12px;border-radius:18px;background:#000b;color:#fff;font-size:14px}
+.borrador-video{background:#f5faf7;border:1px solid #dcece1;border-radius:14px;padding:14px;margin:18px 0}
+.borrador-video h2{font-size:16px;margin:0 0 8px;color:#235a3a}.borrador-video video{width:100%;max-height:70vh;object-fit:contain;background:#fff;border-radius:10px}.borrador-video small{display:block;color:#555;margin-top:7px}
+@media(max-width:520px){.borrador-lb{padding:8px}.borrador-lb-panel{height:92vh}.borrador-lb img{max-width:calc(100% - 76px);max-height:84vh}.borrador-lb-prev,.borrador-lb-next{width:40px;height:40px;font-size:24px}.borrador-lb-prev{left:0}.borrador-lb-next{right:0}.borrador-lb-close{top:3px;right:3px}}
 </style>
 <script>(function(){
 var photo=document.getElementById('qrPhoto');if(!photo)return;
-var photos=[1,2,3,4].map(function(i){return '/static/borrador-pizarra-vista-'+i+'.webp'}),i=0,timer;
-var controls=document.createElement('div');controls.className='borrador-galeria';controls.setAttribute('aria-label','Fotos del borrador');controls.innerHTML='<button type="button" aria-label="Foto anterior">‹ Anterior</button><span aria-live="polite"></span><button type="button" aria-label="Foto siguiente">Siguiente ›</button>';
+var photos=[1,2,3,4].map(function(n){return '/static/borrador-pizarra-clean-20261203-'+n+'.webp'}),i=0,timer;
+var controls=document.createElement('div');controls.className='borrador-galeria';controls.setAttribute('role','group');controls.setAttribute('aria-label','Carrusel de fotos del borrador');controls.innerHTML='<button type="button" aria-label="Foto anterior">‹ Anterior</button><span aria-live="polite"></span><button type="button" aria-label="Foto siguiente">Siguiente ›</button>';
 photo.parentElement.insertAdjacentElement('afterend',controls);var count=controls.querySelector('span');
-function show(n){i=(n+photos.length)%photos.length;photo.src=photos[i];photo.alt='Borrador para pizarrón blanco, vista '+(i+1)+' de 4';count.textContent=(i+1)+' / 4'}
-function start(){clearInterval(timer);timer=setInterval(function(){show(i+1)},3500)}
-var buttons=controls.querySelectorAll('button');buttons[0].onclick=function(){show(i-1);start()};buttons[1].onclick=function(){show(i+1);start()};show(0);start();
+var help=document.createElement('p');help.className='borrador-galeria-ayuda';help.textContent='Tocá o hacé clic en la foto para verla ampliada';controls.insertAdjacentElement('afterend',help);
+var lb=document.createElement('div');lb.className='borrador-lb';lb.setAttribute('role','dialog');lb.setAttribute('aria-modal','true');lb.setAttribute('aria-label','Fotos ampliadas del borrador');lb.innerHTML='<div class="borrador-lb-panel"><button class="borrador-lb-close" type="button" aria-label="Cerrar imagen ampliada">×</button><button class="borrador-lb-prev" type="button" aria-label="Foto anterior">‹</button><img alt=""><button class="borrador-lb-next" type="button" aria-label="Foto siguiente">›</button><span class="borrador-lb-count" aria-live="polite"></span></div>';document.body.appendChild(lb);
+var enlarged=lb.querySelector('img'),lbCount=lb.querySelector('.borrador-lb-count'),closeBtn=lb.querySelector('.borrador-lb-close');
+function show(n){i=(n+photos.length)%photos.length;photo.src=photos[i];photo.alt='Borrador para pizarrón blanco con fieltro, vista '+(i+1)+' de 4';count.textContent=(i+1)+' / 4';enlarged.src=photos[i];enlarged.alt=photo.alt;lbCount.textContent=(i+1)+' / 4'}
+function start(){clearInterval(timer);if(!lb.classList.contains('open'))timer=setInterval(function(){show(i+1)},3500)}
+function open(){clearInterval(timer);show(i);lb.classList.add('open');document.body.style.overflow='hidden';closeBtn.focus()}
+function close(){lb.classList.remove('open');document.body.style.overflow='';photo.focus();start()}
+photo.classList.add('borrador-zoomable');photo.setAttribute('role','button');photo.setAttribute('tabindex','0');photo.setAttribute('aria-label','Ampliar foto del borrador');photo.addEventListener('click',open);photo.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}});
+var buttons=controls.querySelectorAll('button');buttons[0].onclick=function(){show(i-1);start()};buttons[1].onclick=function(){show(i+1);start()};lb.querySelector('.borrador-lb-prev').onclick=function(){show(i-1)};lb.querySelector('.borrador-lb-next').onclick=function(){show(i+1)};closeBtn.onclick=close;lb.addEventListener('click',function(e){if(e.target===lb)close()});document.addEventListener('keydown',function(e){if(!lb.classList.contains('open'))return;if(e.key==='Escape')close();if(e.key==='ArrowLeft')show(i-1);if(e.key==='ArrowRight')show(i+1)});
+show(0);start();
 var old=document.getElementById('qrRuizDemoOpen');if(old)old.remove();
-var video=document.createElement('section');video.className='borrador-video';video.innerHTML='<h2>Presentación en video</h2><video src="/static/borrador-pizarra-visual.mp4" controls playsinline muted preload="metadata"></video><small>Presentación visual con las fotos del producto, sin sonido. No es una demostración física de borrado.</small>';
+var video=document.createElement('section');video.className='borrador-video';video.innerHTML='<h2>Presentación en video</h2><video src="/static/borrador-pizarra-visual.mp4" controls playsinline muted preload="metadata"></video><small>Presentación visual con fotos del producto, sin sonido. No es una demostración física de borrado.</small>';
 var codes=document.querySelector('.code-assets');if(codes)codes.insertAdjacentElement('beforebegin',video);else controls.insertAdjacentElement('afterend',video);
 })();</script>
 {% endif %}
