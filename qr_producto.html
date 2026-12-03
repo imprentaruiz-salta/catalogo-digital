@@ -137,7 +137,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:17px 8px}.cod
 </style>
 <script>(function(){
 var photo=document.getElementById('qrPhoto');if(!photo)return;
-var photos=[1,2,3,4].map(function(n){return '/static/borrador-pizarra-clean-20261203-'+n+'.webp'}),i=0,timer;
+var photos=[1,2,3,4].map(function(n){return '/static/borrador-pizarra-neutral-20261203-'+n+'.webp'}),i=0,timer;
 var controls=document.createElement('div');controls.className='borrador-galeria';controls.setAttribute('role','group');controls.setAttribute('aria-label','Carrusel de fotos del borrador');controls.innerHTML='<button type="button" aria-label="Foto anterior">‹ Anterior</button><span aria-live="polite"></span><button type="button" aria-label="Foto siguiente">Siguiente ›</button>';
 photo.parentElement.insertAdjacentElement('afterend',controls);var count=controls.querySelector('span');
 var help=document.createElement('p');help.className='borrador-galeria-ayuda';help.textContent='Tocá o hacé clic en la foto para verla ampliada';controls.insertAdjacentElement('afterend',help);
