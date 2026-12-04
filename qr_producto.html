@@ -122,6 +122,12 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:17px 8px}.cod
 .borrador-galeria button:focus-visible,.borrador-ampliar button:focus-visible,.borrador-ampliar img:focus-visible{outline:3px solid #2d7d46;outline-offset:3px}
 .borrador-galeria-ayuda{text-align:center;color:#587363;font-size:13px;margin:4px 0 14px}
 #qrPhoto.borrador-zoomable{cursor:zoom-in}
+.photo.borrador-carrusel{display:block;overflow:hidden;padding:0;position:relative}
+.borrador-track{display:flex;width:100%;height:100%;transform:translateX(-100%);transition:transform .65s ease-in-out;will-change:transform}
+.borrador-slide{flex:0 0 100%;width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:12px;cursor:zoom-in}
+.borrador-slide img{max-width:100%;max-height:100%;object-fit:contain}
+.borrador-carrusel:focus-visible{outline:3px solid #2d7d46;outline-offset:-3px}
+@media(prefers-reduced-motion:reduce){.borrador-track{transition:none}}
 .borrador-lb{position:fixed;inset:0;z-index:10000;background:rgba(12,18,14,.94);display:none;align-items:center;justify-content:center;padding:18px;box-sizing:border-box}
 .borrador-lb.open{display:flex}
 .borrador-lb-panel{position:relative;width:min(100%,1100px);height:min(92vh,920px);display:flex;align-items:center;justify-content:center}
@@ -137,19 +143,25 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:17px 8px}.cod
 </style>
 <script>(function(){
 var photo=document.getElementById('qrPhoto');if(!photo)return;
-var photos=[1,2,3,4].map(function(n){return '/static/borrador-pizarra-neutral-20261203-'+n+'.webp'}),i=0,timer;
-var controls=document.createElement('div');controls.className='borrador-galeria';controls.setAttribute('role','group');controls.setAttribute('aria-label','Carrusel de fotos del borrador');controls.innerHTML='<button type="button" aria-label="Foto anterior">‹ Anterior</button><span aria-live="polite"></span><button type="button" aria-label="Foto siguiente">Siguiente ›</button>';
-photo.parentElement.insertAdjacentElement('afterend',controls);var count=controls.querySelector('span');
+var photos=[1,2,3,4].map(function(n){return '/static/borrador-pizarra-neutral-20261203-'+n+'.webp'}),i=0,timer,position=1,moving=false;
+var stage=photo.parentElement;stage.classList.add('borrador-carrusel');stage.setAttribute('role','button');stage.setAttribute('tabindex','0');stage.setAttribute('aria-label','Ampliar foto del borrador');photo.removeAttribute('onerror');photo.remove();
+var track=document.createElement('div');track.className='borrador-track';stage.appendChild(track);
+[photos[3],photos[0],photos[1],photos[2],photos[3],photos[0]].forEach(function(src,n){var slide=document.createElement('div');slide.className='borrador-slide';var img=n===1?photo:document.createElement('img');img.src=src;img.alt='Borrador para pizarrón blanco con fieltro';if(n!==1)img.setAttribute('aria-hidden','true');slide.appendChild(img);track.appendChild(slide)});
+var controls=document.createElement('div');controls.className='borrador-galeria';controls.setAttribute('role','group');controls.setAttribute('aria-label','Carrusel de fotos del borrador');controls.innerHTML='<button type="button" aria-label="Foto anterior">‹ Anterior</button><span></span><button type="button" aria-label="Foto siguiente">Siguiente ›</button>';
+stage.insertAdjacentElement('afterend',controls);var count=controls.querySelector('span');
 var help=document.createElement('p');help.className='borrador-galeria-ayuda';help.textContent='Tocá o hacé clic en la foto para verla ampliada';controls.insertAdjacentElement('afterend',help);
 var lb=document.createElement('div');lb.className='borrador-lb';lb.setAttribute('role','dialog');lb.setAttribute('aria-modal','true');lb.setAttribute('aria-label','Fotos ampliadas del borrador');lb.innerHTML='<div class="borrador-lb-panel"><button class="borrador-lb-close" type="button" aria-label="Cerrar imagen ampliada">×</button><button class="borrador-lb-prev" type="button" aria-label="Foto anterior">‹</button><img alt=""><button class="borrador-lb-next" type="button" aria-label="Foto siguiente">›</button><span class="borrador-lb-count" aria-live="polite"></span></div>';document.body.appendChild(lb);
 var enlarged=lb.querySelector('img'),lbCount=lb.querySelector('.borrador-lb-count'),closeBtn=lb.querySelector('.borrador-lb-close');
-function show(n){i=(n+photos.length)%photos.length;photo.src=photos[i];photo.alt='Borrador para pizarrón blanco con fieltro, vista '+(i+1)+' de 4';count.textContent=(i+1)+' / 4';enlarged.src=photos[i];enlarged.alt=photo.alt;lbCount.textContent=(i+1)+' / 4'}
-function start(){clearInterval(timer);if(!lb.classList.contains('open'))timer=setInterval(function(){show(i+1)},3500)}
-function open(){clearInterval(timer);show(i);lb.classList.add('open');document.body.style.overflow='hidden';closeBtn.focus()}
-function close(){lb.classList.remove('open');document.body.style.overflow='';photo.focus();start()}
-photo.classList.add('borrador-zoomable');photo.setAttribute('role','button');photo.setAttribute('tabindex','0');photo.setAttribute('aria-label','Ampliar foto del borrador');photo.addEventListener('click',open);photo.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}});
-var buttons=controls.querySelectorAll('button');buttons[0].onclick=function(){show(i-1);start()};buttons[1].onclick=function(){show(i+1);start()};lb.querySelector('.borrador-lb-prev').onclick=function(){show(i-1)};lb.querySelector('.borrador-lb-next').onclick=function(){show(i+1)};closeBtn.onclick=close;lb.addEventListener('click',function(e){if(e.target===lb)close()});document.addEventListener('keydown',function(e){if(!lb.classList.contains('open'))return;if(e.key==='Escape')close();if(e.key==='ArrowLeft')show(i-1);if(e.key==='ArrowRight')show(i+1)});
-show(0);start();
+function details(){count.textContent=(i+1)+' / 4';enlarged.src=photos[i];enlarged.alt='Borrador para pizarrón blanco con fieltro, vista '+(i+1)+' de 4';lbCount.textContent=(i+1)+' / 4'}
+function settle(){if(position===5||position===0){position=position===5?1:4;track.style.transition='none';track.style.transform='translateX(-'+(position*100)+'%)';track.offsetHeight;track.style.transition=''}moving=false}
+track.addEventListener('transitionend',function(e){if(e.target===track&&e.propertyName==='transform')settle()});
+function step(delta){if(moving)settle();i=(i+delta+photos.length)%photos.length;position+=delta;moving=true;track.style.transform='translateX(-'+(position*100)+'%)';details();if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)settle()}
+function start(){clearInterval(timer);if(!lb.classList.contains('open')&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches)timer=setInterval(function(){step(1)},3500)}
+function open(){clearInterval(timer);details();lb.classList.add('open');document.body.style.overflow='hidden';closeBtn.focus()}
+function close(){lb.classList.remove('open');document.body.style.overflow='';stage.focus();start()}
+stage.addEventListener('click',open);stage.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}});
+var buttons=controls.querySelectorAll('button');buttons[0].onclick=function(){step(-1);start()};buttons[1].onclick=function(){step(1);start()};lb.querySelector('.borrador-lb-prev').onclick=function(){step(-1)};lb.querySelector('.borrador-lb-next').onclick=function(){step(1)};closeBtn.onclick=close;lb.addEventListener('click',function(e){if(e.target===lb)close()});document.addEventListener('keydown',function(e){if(!lb.classList.contains('open'))return;if(e.key==='Escape')close();if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1)});
+details();start();
 var old=document.getElementById('qrRuizDemoOpen');if(old)old.remove();
 var video=document.createElement('section');video.className='borrador-video';video.innerHTML='<h2>Presentación en video</h2><video src="/static/borrador-pizarra-visual.mp4" controls playsinline muted preload="metadata"></video><small>Presentación visual con fotos del producto, sin sonido. No es una demostración física de borrado.</small>';
 var codes=document.querySelector('.code-assets');if(codes)codes.insertAdjacentElement('beforebegin',video);else controls.insertAdjacentElement('afterend',video);
