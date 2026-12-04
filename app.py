@@ -1422,7 +1422,7 @@ def producto_por_qr(code):
     purchase_unit=product_label.split(' por ',1)[1].strip() if ' por ' in product_label.lower() else ''
     producto['purchase_stock']=max(0,int(producto.get('stock_actual') or 0))
     producto['purchase_backorder']=producto['purchase_stock']==0
-    producto['purchase_available']=(float(producto.get('precio') or 0)>0 and bool(purchase_unit) and producto['codigo'] not in RUÍZ_MP_VARIANT_CODES)
+    producto['purchase_available']=(float(producto.get('precio') or 0)>0 and bool(purchase_unit) and producto['codigo'] not in RUÍZ_MP_VARIANT_CODES and (producto['codigo']!='FABER-TRILUX-032M-COLORES-2026' or producto['purchase_stock']>0))
     producto['purchase_stock_limit']=max(10,producto['purchase_stock']) if producto['purchase_backorder'] else min(10,producto['purchase_stock'])
     producto['purchase_unit_label']=purchase_unit or 'unidad'
     producto['purchase_csrf']=session.setdefault('ruiz_mp_csrf',uuid.uuid4().hex)
@@ -1486,6 +1486,13 @@ def ruiz_checkout_product(code):
     if qty<1 or qty>10:
         flash('La cantidad elegida no es válida.','error')
         return redirect(url_for('producto_por_qr',code=code),code=303)
+    color_foto=''
+    if code=='FABER-TRILUX-032M-COLORES-2026':
+        colores={'verde':'Verde','rosa':'Rosa','marron':'Marrón','violeta':'Violeta','azul':'Azul','gris':'Gris','dorado':'Dorado','naranja':'Naranja'}
+        color_foto=colores.get(request.form.get('color_foto',''),'')
+        if not color_foto or request.form.get('color_confirmado')!='si':
+            flash('Elegí la foto y confirmá por WhatsApp la disponibilidad del color antes de pagar.','error')
+            return redirect(url_for('producto_por_qr',code=code),code=303)
     ref='LRMP-'+uuid.uuid4().hex[:24].upper()
     expires=now+timedelta(minutes=30);expires_iso=expires.isoformat(timespec='seconds')
     try:
@@ -1503,6 +1510,9 @@ def ruiz_checkout_product(code):
                 db.rollback();flash('Este producto no tiene precio confirmado para pagar online. Consultanos.','error')
                 return redirect(url_for('producto_por_qr',code=code),code=303)
             backorder=available==0
+            if code=='FABER-TRILUX-032M-COLORES-2026' and available<qty:
+                db.rollback();flash('No hay stock total disponible para esa cantidad. Consultanos.','error')
+                return redirect(url_for('producto_por_qr',code=code),code=303)
             if not backorder and available<qty:
                 db.rollback();flash('El stock disponible no alcanza esa cantidad. Actualizá la ficha y volvé a intentar.','error')
                 return redirect(url_for('producto_por_qr',code=code),code=303)
@@ -1512,8 +1522,9 @@ def ruiz_checkout_product(code):
                 if db.execute('SELECT changes()').fetchone()[0]!=1:
                     db.rollback();flash('El stock cambió. Actualizá la ficha y volvé a intentar.','error')
                     return redirect(url_for('producto_por_qr',code=code),code=303)
-            db.execute("INSERT INTO ruiz_mp_orders(ref,codigo,nombre,qty,unit_price,total,status,expires_at,created_at,updated_at,backorder) VALUES(?,?,?,?,?,?,'pending',?,?,?,?)",(ref,code,row['nombre'],qty,unit_price,total,expires_iso,now_iso,now_iso,int(backorder)))
-            db.commit(); product_name=str(row['nombre'])
+            product_name=str(row['nombre'])+(' · foto '+color_foto if color_foto else '')
+            db.execute("INSERT INTO ruiz_mp_orders(ref,codigo,nombre,qty,unit_price,total,status,expires_at,created_at,updated_at,backorder) VALUES(?,?,?,?,?,?,'pending',?,?,?,?)",(ref,code,product_name,qty,unit_price,total,expires_iso,now_iso,now_iso,int(backorder)))
+            db.commit()
         if expired_count: cloud_sync_background()
         cloud_sync_background();RUÍZ_MP_RATE_LIMIT[peer]=recent+[now]
         payload={
@@ -1523,7 +1534,7 @@ def ruiz_checkout_product(code):
             'back_urls':{'success':RUÍZ_MP_RETURN_URL+'?estado=retorno','pending':RUÍZ_MP_RETURN_URL+'?estado=pendiente','failure':RUÍZ_MP_RETURN_URL+'?estado=problema'},
             'auto_return':'approved','statement_descriptor':'LIBRERIA RUIZ','expires':True,
             'expiration_date_from':(now-timedelta(minutes=5)).isoformat(timespec='seconds'),'expiration_date_to':expires.isoformat(timespec='seconds'),
-            'metadata':{'catalogo':'libreria-ruiz','codigo':code,'cantidad':qty,'referencia':ref,'modalidad':'bajo_pedido' if backorder else 'stock_disponible'}
+            'metadata':{'catalogo':'libreria-ruiz','codigo':code,'cantidad':qty,'referencia':ref,'modalidad':'bajo_pedido' if backorder else 'stock_disponible','color_foto':color_foto}
         }
         pref=_ruiz_mp_request('/checkout/preferences','POST',payload)
         checkout=pref.get('init_point');pref_id=str(pref.get('id') or '')
@@ -1568,6 +1579,13 @@ def ruiz_transferencia_product(code):
     if not row: return ('Producto no encontrado',404)
     price=float(row['precio'] or 0)
     available=max(0,int(row['stock_actual'] or 0))
+    color_foto=''
+    if code=='FABER-TRILUX-032M-COLORES-2026':
+        colores={'verde':'Verde','rosa':'Rosa','marron':'Marrón','violeta':'Violeta','azul':'Azul','gris':'Gris','dorado':'Dorado','naranja':'Naranja'}
+        color_foto=colores.get(request.form.get('color_foto',''),'')
+        if not color_foto or request.form.get('color_confirmado')!='si':
+            flash('Elegí la foto y confirmá por WhatsApp la disponibilidad del color antes de transferir.','error')
+            return redirect(url_for('producto_por_qr',code=code),code=303)
     block_reason=''
     if code in RUÍZ_MP_VARIANT_CODES:
         block_reason='Este producto tiene colores o variantes. Consultanos para confirmar que la variante elegida esté disponible antes de transferir.'
@@ -1585,13 +1603,13 @@ def ruiz_transferencia_product(code):
     total=int(round(price))*qty
     total_display=format(total,',').replace(',','.')
     message=('Hola, quiero consultar el pedido para pagar por transferencia a Fiwind: '
-             +str(qty)+' × '+str(row['nombre'])+' (código '+str(row['codigo'])+') · total ARS '+total_display+
+             +str(qty)+' × '+str(row['nombre'])+(' · foto '+color_foto if color_foto else '')+' (código '+str(row['codigo'])+') · total ARS '+total_display+
              '. ¿Me confirmás disponibilidad y total antes de transferir?')
     wa='https://wa.me/5493872101274?text='+urllib.parse.quote(message,safe='')
-    notice=('Hola, hice una transferencia a Fiwind por '+str(qty)+' × '+str(row['nombre'])+' (código '+str(row['codigo'])+') · ARS '+total_display+'. ¿Podés verificar la acreditación?')
+    notice=('Hola, hice una transferencia a Fiwind por '+str(qty)+' × '+str(row['nombre'])+(' · foto '+color_foto if color_foto else '')+' (código '+str(row['codigo'])+') · ARS '+total_display+'. ¿Podés verificar la acreditación?')
     wa_notice='https://wa.me/5493872101274?text='+urllib.parse.quote(notice,safe='')
     page='''<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Transferencia Fiwind · Librería Ruiz</title><body style="font:16px system-ui;background:#f3f7fb;color:#20354b;margin:0;padding:20px"><main style="max-width:520px;margin:3vh auto;background:white;padding:22px;border-radius:18px;box-shadow:0 8px 26px #1232"><h1 style="color:#103b67;font-size:23px">Pagar por transferencia · Fiwind</h1><p><strong>{{ qty }} × {{ nombre }}</strong><br>Código: {{ code }}</p><p style="font-size:24px;color:#087447"><strong>Total: ARS {{ total }}</strong></p><p>Alias de destino:</p><p style="background:#eaf3fb;padding:14px;border-radius:10px;font-weight:800;overflow-wrap:anywhere" id="alias">libreriaruiz.fiwind</p><button type="button" id="copy" style="padding:11px;border-radius:9px;border:1px solid #aaa;background:white">Copiar alias</button><p id="copied" role="status"></p><p><strong>Antes de transferir, confirmá por WhatsApp el total y la disponibilidad.</strong> Esta pantalla no reserva stock ni envía un pedido automáticamente.</p><p>Transferí desde tu banco o billetera. Tu pedido y pago quedan pendientes hasta que Librería Ruiz verifique la acreditación en Fiwind. Un comprobante no confirma el pago.</p><a href="{{ wa }}" target="_blank" rel="noopener" style="display:block;text-align:center;background:#128c55;color:white;padding:14px;border-radius:10px;text-decoration:none;font-weight:bold">Consultar pedido por WhatsApp</a><a href="{{ wa_notice }}" target="_blank" rel="noopener" style="display:block;text-align:center;background:#eaf3fb;color:#103b67;padding:14px;border-radius:10px;text-decoration:none;font-weight:bold;margin-top:10px">Ya transferí · avisar por WhatsApp</a><a href="{{ back }}" style="display:block;text-align:center;padding:14px">Volver al producto</a></main><script>document.getElementById('copy').addEventListener('click',async function(){try{await navigator.clipboard.writeText('libreriaruiz.fiwind');document.getElementById('copied').textContent='Alias copiado.'}catch(e){document.getElementById('copied').textContent='Seleccioná y copiá el alias de arriba.'}})</script></body></html>'''
-    response=make_response(render_template_string(page,qty=qty,nombre=row['nombre'],code=code,total=total_display,wa=wa,wa_notice=wa_notice,back=url_for('producto_por_qr',code=code)))
+    response=make_response(render_template_string(page,qty=qty,nombre=str(row['nombre'])+(' · foto '+color_foto if color_foto else ''),code=code,total=total_display,wa=wa,wa_notice=wa_notice,back=url_for('producto_por_qr',code=code)))
     response.headers['Cache-Control']='no-store, no-cache, must-revalidate, max-age=0'
     return response
 
