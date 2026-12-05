@@ -1423,6 +1423,9 @@ def producto_por_qr(code):
     purchase_unit=product_label.split(' por ',1)[1].strip() if ' por ' in product_label.lower() else ''
     producto['purchase_stock']=max(0,int(producto.get('stock_actual') or 0))
     producto['purchase_backorder']=producto['purchase_stock']==0
+    if producto['codigo'] in RUÍZ_MP_VARIANT_CODES:
+        clean_desc=__import__('re').sub(r'(?i)stock total(?: registrado)?\s*:\s*\d+\s*unidades;?', '', str(producto.get('description_display') or '')).strip(' ,;')
+        producto['description_display']=(clean_desc+' · ' if clean_desc else '')+f"Stock total compartido actual: {producto['purchase_stock']} unidades; no está desglosado por color."
     producto['purchase_available']=(float(producto.get('precio') or 0)>0 and bool(purchase_unit) and (producto['codigo'] not in (RUÍZ_MP_VARIANT_CODES | {'FABER-TRILUX-032M-COLORES-2026','FABER-FIESTA-45-COLORES-2026','KEYROAD-2EN1-COLORES-2026'}) or producto['purchase_stock']>0))
     producto['purchase_stock_limit']=max(10,producto['purchase_stock']) if producto['purchase_backorder'] else min(10,producto['purchase_stock'])
     producto['purchase_unit_label']=purchase_unit or 'unidad'
@@ -1502,7 +1505,10 @@ def ruiz_checkout_product(code):
     if color_options:
         color_foto=color_options.get(request.form.get('color_foto',''),'')
         if not color_foto or request.form.get('color_confirmado')!='si':
-            flash('Elegí el color y confirmá por WhatsApp la disponibilidad específica antes de pagar. El stock es compartido entre las variantes.','error')
+            if code in RUÍZ_MP_VARIANT_CODES:
+                flash('Elegí el color y confirmá por WhatsApp la disponibilidad específica antes de pagar. El stock es compartido entre las variantes.','error')
+            else:
+                flash('Elegí la foto y confirmá por WhatsApp la disponibilidad del color antes de pagar.','error')
             return redirect(url_for('producto_por_qr',code=code),code=303)
     ref='LRMP-'+uuid.uuid4().hex[:24].upper()
     expires=now+timedelta(minutes=30);expires_iso=expires.isoformat(timespec='seconds')
@@ -1519,7 +1525,11 @@ def ruiz_checkout_product(code):
                 return redirect(url_for('producto_por_qr',code=code),code=303)
             backorder=available==0
             if code in RUÍZ_MP_COLOR_OPTIONS and available<qty:
-                db.rollback();flash('No hay stock total compartido disponible para esa cantidad. Confirmá por WhatsApp; no se inició el pago.','error')
+                db.rollback()
+                if code in RUÍZ_MP_VARIANT_CODES:
+                    flash('No hay stock total compartido disponible para esa cantidad. Confirmá por WhatsApp; no se inició el pago.','error')
+                else:
+                    flash('No hay stock total disponible para esa cantidad. Consultanos.','error')
                 return redirect(url_for('producto_por_qr',code=code),code=303)
             if not backorder and available<qty:
                 db.rollback();flash('El stock disponible no alcanza esa cantidad. Actualizá la ficha y volvé a intentar.','error')
