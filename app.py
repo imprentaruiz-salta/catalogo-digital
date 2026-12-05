@@ -1423,7 +1423,10 @@ def producto_por_qr(code):
     purchase_unit=product_label.split(' por ',1)[1].strip() if ' por ' in product_label.lower() else ''
     producto['purchase_stock']=max(0,int(producto.get('stock_actual') or 0))
     producto['purchase_backorder']=producto['purchase_stock']==0
-    producto['purchase_available']=(float(producto.get('precio') or 0)>0 and bool(purchase_unit) and producto['codigo'] not in RUÍZ_MP_VARIANT_CODES and (producto['codigo'] not in {'FABER-TRILUX-032M-COLORES-2026','FABER-FIESTA-45-COLORES-2026','KEYROAD-2EN1-COLORES-2026'} or producto['purchase_stock']>0))
+    if producto['codigo'] in RUÍZ_MP_VARIANT_CODES:
+        clean_desc=__import__('re').sub(r'(?i)stock total(?: registrado)?\s*:\s*\d+\s*unidades;?', '', str(producto.get('description_display') or '')).strip(' ,;')
+        producto['description_display']=(clean_desc+' · ' if clean_desc else '')+f"Stock total compartido actual: {producto['purchase_stock']} unidades; no está desglosado por color."
+    producto['purchase_available']=(float(producto.get('precio') or 0)>0 and bool(purchase_unit) and (producto['codigo'] not in (RUÍZ_MP_VARIANT_CODES | {'FABER-TRILUX-032M-COLORES-2026','FABER-FIESTA-45-COLORES-2026','KEYROAD-2EN1-COLORES-2026'}) or producto['purchase_stock']>0))
     producto['purchase_stock_limit']=max(10,producto['purchase_stock']) if producto['purchase_backorder'] else min(10,producto['purchase_stock'])
     producto['purchase_unit_label']=purchase_unit or 'unidad'
     producto['purchase_csrf']=session.setdefault('ruiz_mp_csrf',uuid.uuid4().hex)
@@ -1438,6 +1441,16 @@ RUÍZ_MP_RATE_LIMIT={}
 RUÍZ_MP_WEBHOOK_URL='https://catalogo-app-zm3w.onrender.com/api/mercadopago/webhook'
 RUÍZ_MP_RETURN_URL='https://catalogo-app-zm3w.onrender.com/pago/resultado'
 RUÍZ_MP_VARIANT_CODES={'FILGO-BORRAX-SE-COLORES-2026','KEYROAD-ADV-GEL-07-COLORES-2026','MAR-OLAMI-FIBRA-DOBLE-PUNTA-X12-2026','INTRA-GEL-FLUO-08-2026'}
+RUÍZ_MP_COLOR_OPTIONS={
+    'FILGO-BORRAX-SE-COLORES-2026':{'rojo':'Rojo','azul':'Azul','negro':'Negro'},
+    'KEYROAD-ADV-GEL-07-COLORES-2026':{'amarillo':'Amarillo','naranja':'Naranja','rojo':'Rojo','violeta':'Violeta','celeste':'Celeste','rojo-claro':'Coral','negro':'Negro','celeste-claro':'Celeste claro','azul':'Azul','verde-lima':'Verde lima','verde-agua':'Verde agua'},
+    'MAR-OLAMI-FIBRA-DOBLE-PUNTA-X12-2026':{'verde-oscuro':'Verde oscuro','celeste-rosado':'Celeste / rosa','amarillo':'Amarillo','turquesa':'Turquesa','verde-lima':'Verde lima','oliva':'Oliva','negro':'Negro','naranja':'Naranja','celeste-turquesa':'Celeste / turquesa','naranja-celeste':'Naranja / celeste','rosa':'Rosa','violeta':'Violeta'},
+    'INTRA-GEL-FLUO-08-2026':{'amarillo':'Amarillo','verde':'Verde','azul':'Azul','naranja':'Naranja','rosa':'Rosa'},
+    'FABER-TRILUX-032M-COLORES-2026':{'verde':'Verde','rosa':'Rosa','marron':'Marrón','violeta':'Violeta','azul':'Azul','gris':'Gris','dorado':'Dorado','naranja':'Naranja'},
+    'FABER-FIESTA-45-COLORES-2026':{'amarillo':'Amarillo','azul':'Azul','blanco':'Blanco','celeste':'Celeste','coral':'Coral','fucsia':'Fucsia','gris':'Gris','malva':'Malva','marron':'Marrón','mostaza':'Mostaza','naranja':'Naranja','piel':'Piel','rojo':'Rojo','rosa-viejo':'Rosa viejo','rosa':'Rosa','turquesa':'Turquesa','verde-lima':'Verde lima','verde-menta':'Verde menta','verde-oliva':'Verde oliva','verde-oscuro':'Verde oscuro','verde':'Verde','violeta':'Violeta'},
+    'KEYROAD-2EN1-COLORES-2026':{'rosa':'Rosa','naranja':'Naranja','verde':'Verde','celeste':'Celeste'},
+}
+
 
 
 def _ruiz_mp_request(path,method='GET',payload=None,timeout=20):
@@ -1488,11 +1501,14 @@ def ruiz_checkout_product(code):
         flash('La cantidad elegida no es válida.','error')
         return redirect(url_for('producto_por_qr',code=code),code=303)
     color_foto=''
-    if code in {'FABER-TRILUX-032M-COLORES-2026','FABER-FIESTA-45-COLORES-2026','KEYROAD-2EN1-COLORES-2026'}:
-        colores=({'rosa':'Rosa','naranja':'Naranja','verde':'Verde','celeste':'Celeste'} if code=='KEYROAD-2EN1-COLORES-2026' else {k:v for k,v in [('amarillo', 'Amarillo'), ('azul', 'Azul'), ('blanco', 'Blanco'), ('celeste', 'Celeste'), ('coral', 'Coral'), ('fucsia', 'Fucsia'), ('gris', 'Gris'), ('malva', 'Malva'), ('marron', 'Marrón'), ('mostaza', 'Mostaza'), ('naranja', 'Naranja'), ('piel', 'Piel'), ('rojo', 'Rojo'), ('rosa-viejo', 'Rosa viejo'), ('rosa', 'Rosa'), ('turquesa', 'Turquesa'), ('verde-lima', 'Verde lima'), ('verde-menta', 'Verde menta'), ('verde-oliva', 'Verde oliva'), ('verde-oscuro', 'Verde oscuro'), ('verde', 'Verde'), ('violeta', 'Violeta')]} if code=='FABER-FIESTA-45-COLORES-2026' else {'verde':'Verde','rosa':'Rosa','marron':'Marrón','violeta':'Violeta','azul':'Azul','gris':'Gris','dorado':'Dorado','naranja':'Naranja'})
-        color_foto=colores.get(request.form.get('color_foto',''),'')
+    color_options=RUÍZ_MP_COLOR_OPTIONS.get(code)
+    if color_options:
+        color_foto=color_options.get(request.form.get('color_foto',''),'')
         if not color_foto or request.form.get('color_confirmado')!='si':
-            flash('Elegí la foto y confirmá por WhatsApp la disponibilidad del color antes de pagar.','error')
+            if code in RUÍZ_MP_VARIANT_CODES:
+                flash('Elegí el color y confirmá por WhatsApp la disponibilidad específica antes de pagar. El stock es compartido entre las variantes.','error')
+            else:
+                flash('Elegí la foto y confirmá por WhatsApp la disponibilidad del color antes de pagar.','error')
             return redirect(url_for('producto_por_qr',code=code),code=303)
     ref='LRMP-'+uuid.uuid4().hex[:24].upper()
     expires=now+timedelta(minutes=30);expires_iso=expires.isoformat(timespec='seconds')
@@ -1503,16 +1519,17 @@ def ruiz_checkout_product(code):
             row=db.execute("SELECT codigo,nombre,precio,stock_actual FROM productos WHERE activo=1 AND catalogo_slug='libreria-ruiz' AND codigo=? LIMIT 1",(code,)).fetchone()
             if not row:
                 db.rollback();return ('Producto no encontrado',404)
-            if code in RUÍZ_MP_VARIANT_CODES:
-                db.rollback();flash('Este producto tiene variantes con stock compartido. Consultanos para confirmar disponibilidad.','error')
-                return redirect(url_for('producto_por_qr',code=code),code=303)
             unit_price=float(int(round(float(row['precio'] or 0))));available=max(0,int(row['stock_actual'] or 0))
             if unit_price<=0:
                 db.rollback();flash('Este producto no tiene precio confirmado para pagar online. Consultanos.','error')
                 return redirect(url_for('producto_por_qr',code=code),code=303)
             backorder=available==0
-            if code in {'FABER-TRILUX-032M-COLORES-2026','FABER-FIESTA-45-COLORES-2026','KEYROAD-2EN1-COLORES-2026'} and available<qty:
-                db.rollback();flash('No hay stock total disponible para esa cantidad. Consultanos.','error')
+            if code in RUÍZ_MP_COLOR_OPTIONS and available<qty:
+                db.rollback()
+                if code in RUÍZ_MP_VARIANT_CODES:
+                    flash('No hay stock total compartido disponible para esa cantidad. Confirmá por WhatsApp; no se inició el pago.','error')
+                else:
+                    flash('No hay stock total disponible para esa cantidad. Consultanos.','error')
                 return redirect(url_for('producto_por_qr',code=code),code=303)
             if not backorder and available<qty:
                 db.rollback();flash('El stock disponible no alcanza esa cantidad. Actualizá la ficha y volvé a intentar.','error')
@@ -2021,6 +2038,165 @@ def _ruiz_price_fingerprint(rows):
 
 def _ruiz_money(value):
     return f"{int(value):,}".replace(',', '.')
+
+
+# One-time, authenticated and fingerprint-guarded inventory correction. This does
+# not run at startup/deploy and refuses to run again after its audit marker exists.
+RUIZ_STOCK20_PUBLIC_CODES=frozenset({
+    'BIC-3PLUS1-HB-2026',
+    'BIC-4COLORS-BLISTER-2026',
+    'BIC-AZ-2026',
+    'BIC-CRISTAL-AZ-2026',
+    'BIC-GELOCITY-ILLUSION-AZUL-2026',
+    'BIC-GELOCITY-ILLUSION-AZUL-ENTERO-2026',
+    'BIC-GELOCITY-ILLUSION-VERDE-2026',
+    'BIC-NEG-2026',
+    'BIC-RO-2026',
+    'BIC-TR-NE-2026',
+    'BIC-TR-RO-2026',
+    'BIC-ULTRAFINA-AZUL',
+    'BIC-ULTRAFINA-NEGRA-2026',
+    'BIC-ULTRAFINA-ROJA-2026',
+    'BORRADOR-PIZARRA-FIELTRO-2026',
+    'CAR-A4-40F-1070CP-2026',
+    'CINTA-AUCA-48X50-2026',
+    'COR-BIC-CINTA-2026',
+    'COR-FILGO-CINTA-2026',
+    'COR-IBI-CINTA-2026',
+    'ENC-BIC-MAXI-2026',
+    'ENC-BIC-MINI-2026',
+    'FABER-FIESTA-45-COLORES-2026',
+    'FABER-TRILUX-032M-COLORES-2026',
+    'FILGO-BORRAX-SE-COLORES-2026',
+    'FILGO-BORRAX-UNICORNIO-2026',
+    'FILGO-PINTO-COLORES-X12-2026',
+    'FOLIO-PLASTICO-A4-UNIDAD-2026',
+    'FOLIO-PLASTICO-OFICIO-UNIDAD-2026',
+    'GLISTER-SPRAY-MENTA-14ML-2026',
+    'GOTITA-2ML-2026',
+    'INTRA-GEL-FLUO-08-2026',
+    'KEYROAD-2EN1-COLORES-2026',
+    'KEYROAD-ADV-GEL-07-COLORES-2026',
+    'KEYROAD-PUMPY-2026',
+    'KEYROAD-SACAPUNTAS-GATITO-2026',
+    'KR-973388-2026',
+    'MAPED-COLORPEPS-AQUA-X12-2026',
+    'MAPED-COLORPEPS-STRONG-X12-2026',
+    'MAPED-GEOMETRIA-3-2026',
+    'MAPED-IGLOO-1H-AZ-2026',
+    'MAR-IBI-570104-2026',
+    'MAR-OLAMI-FIBRA-DOBLE-PUNTA-X12-2026',
+    'MAR-OLAMI-MPE480-NEG-2026',
+    'NOTA-EZCO-BANDERITA-2026',
+    'NOTA-EZCO-FLUO-2026',
+    'NOTA-KATANIA-MULTI-2026',
+    'NOTA-LEEP-50X50-250-2026',
+    'NOTA-LEEP-PASTEL-400-2026',
+    'PAP-MATELINA-300G-2026',
+    'PAPEL-GLACE-LUMA-FLUO-5H-2026',
+    'PAPEL-GLACE-LUMA-LUSTRE-10H-2026',
+    'PAPEL-GLACE-LUMA-METALIZADO-10H-2026',
+    'PAPERG260A4-20',
+    'PAPERMATE-INKJOY-100-CAP-NEG-2026',
+    'PAPERMATE-KM-AZ-2026',
+    'PAPERMATE-KM-NEG-2026',
+    'PELIKAN-LOCORRIJO-AZUL-2026',
+    'PILAS-DURACELL-AA-2-2026',
+    'PILAS-DURACELL-AAA-2-2026',
+    'PIZZINI-BORRAMIO-PASTEL-2026',
+    'QIWI-PANDA-RESALTADOR-SELLO-2026',
+    'REG-ESC-2026',
+    'RES-BIC-NAR-2026',
+    'RES-BIC-ROS-2026',
+    'RES-BIC-VER-2026',
+    'RES-FILGO-RO-2026',
+    'RES-INTRA-AM-2026',
+    'RES-INTRA-VE-2026',
+    'RES-OLAMI-AM-2026',
+    'RES-PELIKAN-AMA-2026',
+    'RES-PELIKAN-NAR-2026',
+    'RESAL-2026',
+    'SANDISK-CRUZER-BLADE-16GB-2026',
+    'SEN-PIZZINI-5X25-12X45-2026',
+    'TRABI-450-PLUS-AZUL-2026',
+    'UNIPOX-25ML-2026',
+})
+_RUIZ_STOCK20_TEMPLATE='''<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fijar stock · Librería Ruíz</title><body style="font:16px system-ui;background:#f2f6fa;color:#17324b;margin:0;padding:20px"><main style="max-width:780px;margin:4vh auto;background:white;padding:24px;border-radius:16px;box-shadow:0 6px 26px #102a4318"><h1>Fijar stock público · Librería Ruíz</h1>{% if error %}<p style="background:#fee;border:1px solid #e99;padding:12px;border-radius:8px"><b>No se aplicaron cambios:</b> {{ error }}</p>{% endif %}{% if result %}<p style="background:#e8f7ee;padding:12px;border-radius:8px"><b>{{ result }}</b></p>{% endif %}{% if rows %}<p>La vista previa validó exactamente {{ rows|length }} fichas activas públicas. La única columna que se actualizará es <b>stock_actual</b>; no se sumarán unidades y no se tocarán otros productos ni campos. El respaldo se crea antes y el cambio será una sola transacción con validación contra cambios concurrentes.</p><p>Respaldo del stock vigente antes del cambio:</p><ul style="max-height:35vh;overflow:auto">{% for r in rows %}<li><code>{{ r.codigo }}</code> · stock actual {{ r.stock_actual }} → {{ r.stock_objetivo }}</li>{% endfor %}</ul><p>Escribí exactamente <code>APLICAR STOCK 20/10</code> y confirmá.</p><form method="post"><input type="hidden" name="plan_token" value="{{ token }}"><label>Confirmación <input name="confirm_phrase" required autocomplete="off"></label><p><label><input type="checkbox" name="confirm_reviewed" value="yes" required> Revisé que el alcance es Librería Ruíz, 77 fichas públicas activas y stock final: existencias positivas a 20; cero/ausente a 10.</label></p><button type="submit">Aplicar una sola vez</button></form>{% endif %}<p><a href="/admin/">Volver al panel</a></p></main></body></html>'''
+def _ruiz_stock20_rows(db):
+    return db.execute("SELECT codigo,stock_actual FROM productos WHERE catalogo_slug='libreria-ruiz' AND activo=1 ORDER BY codigo").fetchall()
+def _ruiz_stock20_fingerprint(rows):
+    data=[(str(r['codigo']),int(r['stock_actual'] or 0)) for r in rows]
+    return hashlib.sha256(json.dumps(data,separators=(',',':')).encode('utf-8')).hexdigest()
+def _ruiz_stock20_pending(db):
+    codes=sorted(RUIZ_STOCK20_PUBLIC_CODES)
+    marks=','.join('?' for _ in codes)
+    return int(db.execute(f"SELECT COUNT(*) FROM ruiz_mp_orders WHERE status='pending' AND codigo IN ({marks})",codes).fetchone()[0])
+@app.route('/admin/ruiz-stock20',methods=['GET','POST'])
+@login_required
+def admin_ruiz_stock20():
+    with get_db() as db:
+        done=db.execute("SELECT 1 FROM cambios WHERE tipo='stock-masivo-20' AND catalogo_slug='libreria-ruiz' LIMIT 1").fetchone()
+        rows=_ruiz_stock20_rows(db)
+        pending=_ruiz_stock20_pending(db)
+    completed=session.pop('ruiz_stock20_result',None) if request.method=='GET' and request.args.get('done') else None
+    if completed:
+        return render_template_string(_RUIZ_STOCK20_TEMPLATE,error=None,result=f"Stock guardado y persistente: {completed['positive']} productos con stock positivo fijados exactamente en 20; {completed['zero']} sin stock (0/ausente) fijados en 10; 77 fichas verificadas.",rows=[],token='')
+    if done:
+        return render_template_string(_RUIZ_STOCK20_TEMPLATE,error=None,result='La operación de fijado ya se ejecutó y quedó auditada; no se puede repetir.',rows=[],token='')
+    if pending:
+        return render_template_string(_RUIZ_STOCK20_TEMPLATE,error=f'Hay {pending} preferencias de Mercado Pago todavía pendientes para estos productos. No se tocó el stock para evitar una devolución de reserva concurrente; revisá esos pedidos y volvé a abrir la vista previa.',result=None,rows=[],token=''),409
+    codes={str(r['codigo']) for r in rows}
+    if len(rows)!=77 or codes!=RUIZ_STOCK20_PUBLIC_CODES:
+        return render_template_string(_RUIZ_STOCK20_TEMPLATE,error=f'El inventario activo actual no coincide exactamente con las 77 fichas públicas verificadas (encontradas {len(rows)}). Se bloqueó el cambio.',result=None,rows=[],token=''),409
+    if request.method=='GET':
+        token=uuid.uuid4().hex
+        session['ruiz_stock20_plan']={'token':token,'fingerprint':_ruiz_stock20_fingerprint(rows),'count':77}
+        return render_template_string(_RUIZ_STOCK20_TEMPLATE,error=None,result=None,rows=[dict(r,stock_objetivo=(10 if int(r['stock_actual'] or 0)==0 else 20)) for r in rows],token=token)
+    plan=session.pop('ruiz_stock20_plan',None) or {}
+    if (not plan.get('token') or not hmac.compare_digest(str(request.form.get('plan_token','')),str(plan['token'])) or request.form.get('confirm_phrase')!='APLICAR STOCK 20/10' or request.form.get('confirm_reviewed')!='yes'):
+        return render_template_string(_RUIZ_STOCK20_TEMPLATE,error='La confirmación venció o no coincide. No se guardó nada; abrí una vista previa nueva.',result=None,rows=[],token=''),400
+    backup_path=backup_db('antes-stock20-libreria-ruiz')
+    if not backup_path or not os.path.exists(backup_path):
+        return render_template_string(_RUIZ_STOCK20_TEMPLATE,error='No se pudo crear el respaldo previo; no se aplicó ningún cambio.',result=None,rows=[],token=''),500
+    db=get_db()
+    try:
+        db.execute('BEGIN IMMEDIATE')
+        current=_ruiz_stock20_rows(db)
+        if len(current)!=77 or {str(r['codigo']) for r in current}!=RUIZ_STOCK20_PUBLIC_CODES or not hmac.compare_digest(_ruiz_stock20_fingerprint(current),str(plan.get('fingerprint',''))):
+            db.rollback()
+            return render_template_string(_RUIZ_STOCK20_TEMPLATE,error='Las fichas o el stock cambiaron desde la vista previa (posible compra concurrente); se revirtió todo y no se modificó ningún stock.',result=None,rows=[],token=''),409
+        pending=_ruiz_stock20_pending(db)
+        if pending:
+            db.rollback()
+            return render_template_string(_RUIZ_STOCK20_TEMPLATE,error=f'Hay {pending} preferencias de Mercado Pago pendientes. Se revirtió todo para que la liberación de una reserva no altere el stock final.',result=None,rows=[],token=''),409
+        changed=0;zero_count=0;positive_count=0
+        for row in current:
+            old_stock=int(row['stock_actual'] or 0);target=10 if old_stock==0 else 20
+            if old_stock==0: zero_count+=1
+            else: positive_count+=1
+            cursor=db.execute("UPDATE productos SET stock_actual=? WHERE codigo=? AND catalogo_slug='libreria-ruiz' AND activo=1 AND COALESCE(stock_actual,0)=?",(target,row['codigo'],old_stock))
+            if cursor.rowcount!=1:
+                db.rollback()
+                return render_template_string(_RUIZ_STOCK20_TEMPLATE,error='Falló la validación de una ficha. La transacción completa se revirtió.',result=None,rows=[],token=''),409
+            changed+=1
+        db.execute("INSERT INTO cambios(tipo,catalogo_slug,detalle) VALUES('stock-masivo-20','libreria-ruiz',?)",(f'Fijado exacto: {positive_count} con stock positivo→20; {zero_count} con stock 0/ausente→10; 77 fichas públicas; operación única y respaldada',))
+        db.commit()
+    except Exception:
+        db.rollback()
+        app.logger.exception('Falló el lote único para fijar el stock de Librería Ruíz')
+        return render_template_string(_RUIZ_STOCK20_TEMPLATE,error='Ocurrió un error y la transacción fue revertida; no se guardó el lote.',result=None,rows=[],token=''),500
+    finally:
+        db.close()
+    log_change('stock-masivo-20-verificacion','libreria-ruiz',f'{changed} fichas; {positive_count} con stock positivo→20; {zero_count} con stock 0/ausente→10')
+    sync_ok=False
+    if CLOUD_SYNC_LOCK.acquire(timeout=30):
+        try: sync_ok=cloud_sync(timeout=60)
+        finally: CLOUD_SYNC_LOCK.release()
+    if not sync_ok:
+        app.logger.error('Regla stock 20/10 quedó localmente en 77 fichas, pero no se confirmó snapshot cloud')
+        return render_template_string(_RUIZ_STOCK20_TEMPLATE,error='Se guardó localmente y el respaldo existe, pero la sincronización persistente en nube NO se confirmó. No repitas; requiere revisión.',result=None,rows=[],token=''),503
+    session['ruiz_stock20_result']={'changed':changed,'positive':positive_count,'zero':zero_count}
+    return redirect(url_for('admin_ruiz_stock20',done='1'),code=303)
 
 @app.route('/admin/precios-masivos',methods=['GET','POST'])
 @login_required
