@@ -1423,7 +1423,7 @@ def producto_por_qr(code):
     purchase_unit=product_label.split(' por ',1)[1].strip() if ' por ' in product_label.lower() else ''
     producto['purchase_stock']=max(0,int(producto.get('stock_actual') or 0))
     producto['purchase_backorder']=producto['purchase_stock']==0
-    producto['purchase_available']=(float(producto.get('precio') or 0)>0 and bool(purchase_unit) and producto['codigo'] not in RUÍZ_MP_VARIANT_CODES and (producto['codigo'] not in {'FABER-TRILUX-032M-COLORES-2026','FABER-FIESTA-45-COLORES-2026'} or producto['purchase_stock']>0))
+    producto['purchase_available']=(float(producto.get('precio') or 0)>0 and bool(purchase_unit) and producto['codigo'] not in RUÍZ_MP_VARIANT_CODES and (producto['codigo'] not in {'FABER-TRILUX-032M-COLORES-2026','FABER-FIESTA-45-COLORES-2026','KEYROAD-2EN1-COLORES-2026'} or producto['purchase_stock']>0))
     producto['purchase_stock_limit']=max(10,producto['purchase_stock']) if producto['purchase_backorder'] else min(10,producto['purchase_stock'])
     producto['purchase_unit_label']=purchase_unit or 'unidad'
     producto['purchase_csrf']=session.setdefault('ruiz_mp_csrf',uuid.uuid4().hex)
@@ -1488,8 +1488,8 @@ def ruiz_checkout_product(code):
         flash('La cantidad elegida no es válida.','error')
         return redirect(url_for('producto_por_qr',code=code),code=303)
     color_foto=''
-    if code in {'FABER-TRILUX-032M-COLORES-2026','FABER-FIESTA-45-COLORES-2026'}:
-        colores=({k:v for k,v in [('amarillo', 'Amarillo'), ('azul', 'Azul'), ('blanco', 'Blanco'), ('celeste', 'Celeste'), ('coral', 'Coral'), ('fucsia', 'Fucsia'), ('gris', 'Gris'), ('malva', 'Malva'), ('marron', 'Marrón'), ('mostaza', 'Mostaza'), ('naranja', 'Naranja'), ('piel', 'Piel'), ('rojo', 'Rojo'), ('rosa-viejo', 'Rosa viejo'), ('rosa', 'Rosa'), ('turquesa', 'Turquesa'), ('verde-lima', 'Verde lima'), ('verde-menta', 'Verde menta'), ('verde-oliva', 'Verde oliva'), ('verde-oscuro', 'Verde oscuro'), ('verde', 'Verde'), ('violeta', 'Violeta')]} if code=='FABER-FIESTA-45-COLORES-2026' else {'verde':'Verde','rosa':'Rosa','marron':'Marrón','violeta':'Violeta','azul':'Azul','gris':'Gris','dorado':'Dorado','naranja':'Naranja'})
+    if code in {'FABER-TRILUX-032M-COLORES-2026','FABER-FIESTA-45-COLORES-2026','KEYROAD-2EN1-COLORES-2026'}:
+        colores=({'rosa':'Rosa','naranja':'Naranja','verde':'Verde','celeste':'Celeste'} if code=='KEYROAD-2EN1-COLORES-2026' else {k:v for k,v in [('amarillo', 'Amarillo'), ('azul', 'Azul'), ('blanco', 'Blanco'), ('celeste', 'Celeste'), ('coral', 'Coral'), ('fucsia', 'Fucsia'), ('gris', 'Gris'), ('malva', 'Malva'), ('marron', 'Marrón'), ('mostaza', 'Mostaza'), ('naranja', 'Naranja'), ('piel', 'Piel'), ('rojo', 'Rojo'), ('rosa-viejo', 'Rosa viejo'), ('rosa', 'Rosa'), ('turquesa', 'Turquesa'), ('verde-lima', 'Verde lima'), ('verde-menta', 'Verde menta'), ('verde-oliva', 'Verde oliva'), ('verde-oscuro', 'Verde oscuro'), ('verde', 'Verde'), ('violeta', 'Violeta')]} if code=='FABER-FIESTA-45-COLORES-2026' else {'verde':'Verde','rosa':'Rosa','marron':'Marrón','violeta':'Violeta','azul':'Azul','gris':'Gris','dorado':'Dorado','naranja':'Naranja'})
         color_foto=colores.get(request.form.get('color_foto',''),'')
         if not color_foto or request.form.get('color_confirmado')!='si':
             flash('Elegí la foto y confirmá por WhatsApp la disponibilidad del color antes de pagar.','error')
@@ -1511,7 +1511,7 @@ def ruiz_checkout_product(code):
                 db.rollback();flash('Este producto no tiene precio confirmado para pagar online. Consultanos.','error')
                 return redirect(url_for('producto_por_qr',code=code),code=303)
             backorder=available==0
-            if code in {'FABER-TRILUX-032M-COLORES-2026','FABER-FIESTA-45-COLORES-2026'} and available<qty:
+            if code in {'FABER-TRILUX-032M-COLORES-2026','FABER-FIESTA-45-COLORES-2026','KEYROAD-2EN1-COLORES-2026'} and available<qty:
                 db.rollback();flash('No hay stock total disponible para esa cantidad. Consultanos.','error')
                 return redirect(url_for('producto_por_qr',code=code),code=303)
             if not backorder and available<qty:
@@ -1581,8 +1581,8 @@ def ruiz_transferencia_product(code):
     price=float(row['precio'] or 0)
     available=max(0,int(row['stock_actual'] or 0))
     color_foto=''
-    if code in {'FABER-TRILUX-032M-COLORES-2026','FABER-FIESTA-45-COLORES-2026'}:
-        colores=({k:v for k,v in [('amarillo', 'Amarillo'), ('azul', 'Azul'), ('blanco', 'Blanco'), ('celeste', 'Celeste'), ('coral', 'Coral'), ('fucsia', 'Fucsia'), ('gris', 'Gris'), ('malva', 'Malva'), ('marron', 'Marrón'), ('mostaza', 'Mostaza'), ('naranja', 'Naranja'), ('piel', 'Piel'), ('rojo', 'Rojo'), ('rosa-viejo', 'Rosa viejo'), ('rosa', 'Rosa'), ('turquesa', 'Turquesa'), ('verde-lima', 'Verde lima'), ('verde-menta', 'Verde menta'), ('verde-oliva', 'Verde oliva'), ('verde-oscuro', 'Verde oscuro'), ('verde', 'Verde'), ('violeta', 'Violeta')]} if code=='FABER-FIESTA-45-COLORES-2026' else {'verde':'Verde','rosa':'Rosa','marron':'Marrón','violeta':'Violeta','azul':'Azul','gris':'Gris','dorado':'Dorado','naranja':'Naranja'})
+    if code in {'FABER-TRILUX-032M-COLORES-2026','FABER-FIESTA-45-COLORES-2026','KEYROAD-2EN1-COLORES-2026'}:
+        colores=({'rosa':'Rosa','naranja':'Naranja','verde':'Verde','celeste':'Celeste'} if code=='KEYROAD-2EN1-COLORES-2026' else {k:v for k,v in [('amarillo', 'Amarillo'), ('azul', 'Azul'), ('blanco', 'Blanco'), ('celeste', 'Celeste'), ('coral', 'Coral'), ('fucsia', 'Fucsia'), ('gris', 'Gris'), ('malva', 'Malva'), ('marron', 'Marrón'), ('mostaza', 'Mostaza'), ('naranja', 'Naranja'), ('piel', 'Piel'), ('rojo', 'Rojo'), ('rosa-viejo', 'Rosa viejo'), ('rosa', 'Rosa'), ('turquesa', 'Turquesa'), ('verde-lima', 'Verde lima'), ('verde-menta', 'Verde menta'), ('verde-oliva', 'Verde oliva'), ('verde-oscuro', 'Verde oscuro'), ('verde', 'Verde'), ('violeta', 'Violeta')]} if code=='FABER-FIESTA-45-COLORES-2026' else {'verde':'Verde','rosa':'Rosa','marron':'Marrón','violeta':'Violeta','azul':'Azul','gris':'Gris','dorado':'Dorado','naranja':'Naranja'})
         color_foto=colores.get(request.form.get('color_foto',''),'')
         if not color_foto or request.form.get('color_confirmado')!='si':
             flash('Elegí la foto y confirmá por WhatsApp la disponibilidad del color antes de transferir.','error')
