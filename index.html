@@ -441,7 +441,8 @@ body.catalog-libreria-ruiz .ruiz-mothers-banner.is-dismissed,body.catalog-librer
 body.catalog-libreria-ruiz .ruiz-mothers-banner img{display:block;width:100%;height:auto;border-radius:16px;box-shadow:0 12px 38px rgba(16,42,67,.28)}
 body.catalog-libreria-ruiz .ruiz-mothers-banner video{display:block;width:100%;height:auto;max-height:48vh;object-fit:contain;border-radius:16px;background:#14212a;box-shadow:0 12px 38px rgba(16,42,67,.28)}
 body.catalog-libreria-ruiz .ruiz-mothers-banner video[hidden],body.catalog-libreria-ruiz .ruiz-mothers-banner img[hidden]{display:none!important}
-body.catalog-libreria-ruiz .ruiz-mothers-banner.is-presenter-intro{opacity:1;visibility:visible;transform:none;pointer-events:auto;animation:none}
+body.catalog-libreria-ruiz .ruiz-mothers-banner.is-presenter-intro{opacity:1;visibility:visible;transform:none;pointer-events:auto;animation:none}body.catalog-libreria-ruiz .ruiz-mothers-banner.is-sequence-promo{opacity:1;visibility:visible;transform:none;pointer-events:auto;animation:none}
+body.catalog-libreria-ruiz .ruiz-mothers-banner.is-sequence-promo #ruizPresenterIntroVideo,body.catalog-libreria-ruiz .ruiz-mothers-banner.is-sequence-promo .ruiz-presenter-sound{display:none!important}
 body.catalog-libreria-ruiz .ruiz-mothers-banner.is-presenter-intro img{display:none}
 body.catalog-libreria-ruiz .ruiz-mothers-banner .ruiz-presenter-sound{position:absolute;z-index:3;left:9px;bottom:9px;min-height:38px;padding:8px 13px;border:1px solid rgba(255,255,255,.8);border-radius:999px;background:rgba(16,42,67,.86);color:#fff;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.22);pointer-events:auto}
 body.catalog-libreria-ruiz .ruiz-mothers-banner .ruiz-presenter-sound[hidden]{display:none}
@@ -1332,7 +1333,8 @@ form.addEventListener('submit',async function(e){e.preventDefault();var q=input.
   <button class="ruiz-mothers-banner-close" id="ruizMothersBannerClose" type="button" aria-label="Cerrar placa">×</button>
   <video id="ruizPresenterIntroVideo" src="/static/presentadora-libreria-ruiz-welcome.mp4" autoplay muted playsinline preload="auto" aria-label="Presentadora de Librería Ruíz dando la bienvenida"></video>
   <button class="ruiz-presenter-sound" id="ruizPresenterSound" type="button" aria-label="Activar la voz de la presentadora">🔊 Activar voz</button>
-  <img src="/static/libreria_popup_30s_1_20261126.png" alt="Un escritorio más ordenado. Librería Ruíz." loading="eager" hidden>
+  <img id="ruizSequentialPromo" src="/static/placa_libreria_ruiz_bienvenida_20261205.webp" alt="¿Qué necesitás hoy? Biromes, marcadores y útiles para estudiar. Encontralo en el catálogo o preguntale a Lía." loading="eager" hidden>
+  <img id="ruizDailyPromo" src="/static/libreria_popup_30s_1_20261126.png" alt="Un escritorio más ordenado. Librería Ruíz." loading="eager" hidden>
 </aside>
 {% endif %}
 <!-- FLOAT CART -->
@@ -2350,7 +2352,7 @@ document.addEventListener('keydown',function(event){if(event.key==='Escape')clos
     var diaSemana=new Intl.DateTimeFormat('en-US',{weekday:'short',timeZone:'America/Argentina/Salta'}).format(new Date());
     var indicePorDia={Mon:0,Tue:1,Wed:2,Thu:3,Fri:4,Sat:5,Sun:6};
     var dato=placasPorDia[indicePorDia[diaSemana]]||placasPorDia[0];
-    var imagen=banner.querySelector('img'), src=dato[2];
+    var imagen=banner.querySelector('#ruizDailyPromo'), src=dato[2];
     if(imagen.getAttribute('src')!==src)imagen.setAttribute('src',src);
     imagen.alt=dato[1]+'. Librería Ruíz. Placa flotante por 30 segundos.';banner.setAttribute('aria-label',dato[1]+'. Placa flotante promocional de Librería Ruíz, visible durante 30 segundos.');
   }
@@ -2358,22 +2360,36 @@ document.addEventListener('keydown',function(event){if(event.key==='Escape')clos
   var soundButton=document.getElementById('ruizPresenterSound');
   var introActive=!!introVideo;
   var introStarted=false;
+  var sequentialPromo=banner.querySelector('#ruizSequentialPromo');
+  var dailyImage=banner.querySelector('#ruizDailyPromo');
+  var promoTimer=null;
   function finishPresenterIntro(){
     if(!introActive)return;
     introActive=false;
     if(introVideo){introVideo.pause();introVideo.hidden=true;}
-    var dailyImage=banner.querySelector('img');if(dailyImage)dailyImage.hidden=false;
     if(soundButton)soundButton.hidden=true;
     banner.classList.remove('is-presenter-intro');
-    actualizarPlacaFlotante();
+    if(sequentialPromo&&dailyImage){
+      sequentialPromo.hidden=false;dailyImage.hidden=true;
+      banner.classList.add('is-sequence-promo');
+      banner.setAttribute('aria-label',sequentialPromo.alt);
+      promoTimer=window.setTimeout(function(){
+        sequentialPromo.hidden=true;dailyImage.hidden=false;
+        banner.classList.remove('is-sequence-promo');
+        actualizarPlacaFlotante();
+      },30000);
+    }else{
+      if(dailyImage)dailyImage.hidden=false;
+      actualizarPlacaFlotante();
+    }
   }
-  if(closeButton)closeButton.addEventListener('click',function(){if(introVideo)introVideo.pause();banner.classList.add('is-dismissed');});
+  if(closeButton)closeButton.addEventListener('click',function(){if(introVideo)introVideo.pause();if(promoTimer)clearTimeout(promoTimer);banner.classList.add('is-dismissed');});
   if(introVideo){
     introVideo.muted=true;
     introVideo.addEventListener('ended',finishPresenterIntro,{once:true});
     introVideo.addEventListener('error',finishPresenterIntro,{once:true});
     var startPromise=introVideo.play();
-    if(startPromise&&startPromise.then)startPromise.then(function(){introStarted=true;}).catch(function(){if(soundButton)soundButton.textContent='▶ Ver bienvenida';});
+    if(startPromise&&startPromise.then)startPromise.then(function(){introStarted=true;}).catch(function(){if(soundButton)soundButton.textContent='▶ Ver bienvenida';window.setTimeout(function(){if(introActive&&!introStarted)finishPresenterIntro();},12000);});
     if(soundButton)soundButton.addEventListener('click',function(){
       if(!introActive)return;
       if(!introStarted){introVideo.muted=false;introVideo.play().then(function(){introStarted=true;soundButton.textContent='🔇 Silenciar';}).catch(function(){soundButton.textContent='▶ Ver bienvenida';});return;}
