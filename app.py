@@ -2128,8 +2128,9 @@ def admin_ruiz_stock20():
         done=db.execute("SELECT 1 FROM cambios WHERE tipo='stock-masivo-20' AND catalogo_slug='libreria-ruiz' LIMIT 1").fetchone()
         rows=_ruiz_stock20_rows(db)
         pending=_ruiz_stock20_pending(db)
-    if request.method=='GET' and request.args.get('done') and session.pop('ruiz_stock20_result',None):
-        return render_template_string(_RUIZ_STOCK20_TEMPLATE,error=None,result='Stock fijado: existencias positivas a 20 y stock 0/ausente a 10 en las 77 fichas; sincronización persistente confirmada.',rows=[],token='')
+    completed=session.pop('ruiz_stock20_result',None) if request.method=='GET' and request.args.get('done') else None
+    if completed:
+        return render_template_string(_RUIZ_STOCK20_TEMPLATE,error=None,result=f"Stock guardado y persistente: {completed['positive']} productos con stock positivo fijados exactamente en 20; {completed['zero']} sin stock (0/ausente) fijados en 10; 77 fichas verificadas.",rows=[],token='')
     if done:
         return render_template_string(_RUIZ_STOCK20_TEMPLATE,error=None,result='La operación de fijado ya se ejecutó y quedó auditada; no se puede repetir.',rows=[],token='')
     if pending:
@@ -2158,14 +2159,17 @@ def admin_ruiz_stock20():
         if pending:
             db.rollback()
             return render_template_string(_RUIZ_STOCK20_TEMPLATE,error=f'Hay {pending} preferencias de Mercado Pago pendientes. Se revirtió todo para que la liberación de una reserva no altere el stock final.',result=None,rows=[],token=''),409
-        changed=0
+        changed=0;zero_count=0;positive_count=0
         for row in current:
-            cursor=db.execute("UPDATE productos SET stock_actual=? WHERE codigo=? AND catalogo_slug='libreria-ruiz' AND activo=1 AND stock_actual=?",(10 if int(row['stock_actual'] or 0)==0 else 20,row['codigo'],int(row['stock_actual'] or 0)))
+            old_stock=int(row['stock_actual'] or 0);target=10 if old_stock==0 else 20
+            if old_stock==0: zero_count+=1
+            else: positive_count+=1
+            cursor=db.execute("UPDATE productos SET stock_actual=? WHERE codigo=? AND catalogo_slug='libreria-ruiz' AND activo=1 AND COALESCE(stock_actual,0)=?",(target,row['codigo'],old_stock))
             if cursor.rowcount!=1:
                 db.rollback()
                 return render_template_string(_RUIZ_STOCK20_TEMPLATE,error='Falló la validación de una ficha. La transacción completa se revirtió.',result=None,rows=[],token=''),409
             changed+=1
-        db.execute("INSERT INTO cambios(tipo,catalogo_slug,detalle) VALUES('stock-masivo-20','libreria-ruiz','Fijado exacto: stock previo positivo→20; stock 0/ausente→10 en las 77 fichas públicas activas; operación única y respaldada')")
+        db.execute("INSERT INTO cambios(tipo,catalogo_slug,detalle) VALUES('stock-masivo-20','libreria-ruiz',?)",(f'Fijado exacto: {positive_count} con stock positivo→20; {zero_count} con stock 0/ausente→10; 77 fichas públicas; operación única y respaldada',))
         db.commit()
     except Exception:
         db.rollback()
@@ -2173,7 +2177,7 @@ def admin_ruiz_stock20():
         return render_template_string(_RUIZ_STOCK20_TEMPLATE,error='Ocurrió un error y la transacción fue revertida; no se guardó el lote.',result=None,rows=[],token=''),500
     finally:
         db.close()
-    log_change('stock-masivo-20-verificacion','libreria-ruiz',f'{changed} fichas: stock previo positivo→20; stock 0/ausente→10')
+    log_change('stock-masivo-20-verificacion','libreria-ruiz',f'{changed} fichas; {positive_count} con stock positivo→20; {zero_count} con stock 0/ausente→10')
     sync_ok=False
     if CLOUD_SYNC_LOCK.acquire(timeout=30):
         try: sync_ok=cloud_sync(timeout=60)
@@ -2181,7 +2185,7 @@ def admin_ruiz_stock20():
     if not sync_ok:
         app.logger.error('Regla stock 20/10 quedó localmente en 77 fichas, pero no se confirmó snapshot cloud')
         return render_template_string(_RUIZ_STOCK20_TEMPLATE,error='Se guardó localmente y el respaldo existe, pero la sincronización persistente en nube NO se confirmó. No repitas; requiere revisión.',result=None,rows=[],token=''),503
-    session['ruiz_stock20_result']=changed
+    session['ruiz_stock20_result']={'changed':changed,'positive':positive_count,'zero':zero_count}
     return redirect(url_for('admin_ruiz_stock20',done='1'),code=303)
 
 @app.route('/admin/precios-masivos',methods=['GET','POST'])
