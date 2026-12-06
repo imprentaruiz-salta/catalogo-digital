@@ -862,7 +862,7 @@ def alma_chat_publico():
     client=request.remote_addr or 'unknown'; now=_alma_time.monotonic()
     with _ALMA_CHAT_RATE_LOCK:
         recent=[stamp for stamp in _ALMA_CHAT_RATE.get(client,[]) if now-stamp<60]
-        if len(recent)>=120: return jsonify({'error':'Lía recibió varias consultas seguidas. Esperá un minuto y probá de nuevo.'}),429
+        if len(recent)>=120: return jsonify({'error':'Alma recibió varias consultas seguidas. Esperá un minuto y probá de nuevo.'}),429
         recent.append(now); _ALMA_CHAT_RATE[client]=recent
         if len(_ALMA_CHAT_RATE)>2000: _ALMA_CHAT_RATE.clear()
     try:
@@ -932,7 +932,7 @@ def alma_audio_transcribe():
     """Transcribe a short spoken question in memory only; never retain uploaded audio."""
     key=os.environ.get('GEMINI_AUDIO_API_KEY','').strip()
     if not key:
-        return jsonify({'error':'El micrófono de Lía todavía no está configurado. Escribí tu consulta por ahora.'}),503
+        return jsonify({'error':'El micrófono de Alma todavía no está configurado. Escribí tu consulta por ahora.'}),503
     audio=request.files.get('audio')
     if not audio or not audio.filename:
         return jsonify({'error':'No recibí el audio. Tocá el micrófono y probá otra vez.'}),400
@@ -960,7 +960,7 @@ def alma_audio_transcribe():
         text=text.strip('"“” \n\t')
         if not text or 'AUDIO_NO_ENTENDIBLE' in text.upper(): return jsonify({'error':'No entendí el audio. Podés grabarlo otra vez o escribir la consulta.'}),422
         if len(text)>500: text=text[:500].rsplit(' ',1)[0]
-        return jsonify({'transcripcion':text,'mensaje':'Revisá lo que escuché y tocá Enviar para consultarle a Lía.'})
+        return jsonify({'transcripcion':text,'mensaje':'Revisá lo que escuché y tocá Enviar para consultarle a Alma.'})
     except (TimeoutError, _alma_socket.timeout):
         return jsonify({'error':'El audio tardó demasiado en procesarse. Probá con una grabación más corta.'}),504
     except Exception:
