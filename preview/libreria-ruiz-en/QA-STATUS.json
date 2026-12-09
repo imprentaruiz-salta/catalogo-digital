@@ -1,0 +1,13 @@
+{
+  "checks": {
+    "products_78": true,
+    "all_products_named_and_described": true,
+    "scanner_visible_copy_translated": true,
+    "official_payment_names_preserved": true,
+    "catalog_gated_only": true,
+    "scanner_keeps_code_path": true,
+    "draft_only": true
+  },
+  "untranslated_scanner_copy": [],
+  "note": "Private working drafts only; dynamic browser end-to-end and product QR pages remain unverified."
+}
