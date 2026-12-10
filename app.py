@@ -2530,6 +2530,32 @@ def admin_foto_rapida(pid):
     log_change('foto',current_slug(),str(pid))
     return jsonify(ok=True,foto=fname)
 
+# Preview safety: copy production data read-only but never write to cloud or transact.
+# This switch is supplied by Render on PR preview instances only.
+if os.environ.get('IS_PULL_REQUEST', '').lower() == 'true':
+    _preview_cloud_request = cloud_request
+    def cloud_request(path, method='GET', data=None, content_type='application/octet-stream', timeout=30):
+        if method.upper() != 'GET':
+            raise PermissionError('Preview: cloud mutations are disabled')
+        return _preview_cloud_request(path, method=method, data=data, content_type=content_type, timeout=timeout)
+    @app.before_request
+    def _preview_read_only():
+        if request.method not in ('GET','HEAD','OPTIONS'):
+            return ('Preview de solo lectura: operaciones deshabilitadas', 403)
+        if request.path.startswith(('/admin', '/vivero/portada/subir', '/comprar/', '/transferencia/', '/api/mercadopago/')):
+            return ('Preview de solo lectura', 403)
+    def record_libreria_visit():
+        return max(VISIT_COUNT_CACHE or 0, VISIT_COUNT_FLOOR)
+    def record_vivero_visit():
+        return (VIVERO_VISIT_COUNT_CACHE or 0, False)
+    def record_rena_visit():
+        return (RENA_VISIT_COUNT_CACHE or 0, False)
+    @app.after_request
+    def _preview_marker(response):
+        response.headers['X-Ruiz-Preview']='read-only'
+        response.headers['X-Robots-Tag']='noindex, nofollow'
+        return response
+
 # Restore the cloud snapshot at startup, but never upload at startup.
 # Uploading here could overwrite a valid catalog while Render is starting.
 restore_from_cloud()
