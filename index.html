@@ -2413,15 +2413,14 @@ var old=window.openProduct;window.openProduct=function(){var a=[].slice.call(arg
  if(!document.body.classList.contains('catalog-libreria-ruiz'))return;
  function polish(){
   if(typeof currentLanguage==='undefined'||(currentLanguage!=='en'&&currentLanguage!=='zh')||typeof applyLanguage!=='function')return;
-  try{applyLanguage();}catch(e){}
   var en=currentLanguage==='en',zh=currentLanguage==='zh';
   var saved=document.getElementById('ruizSavedAt');
   if(saved){var raw=saved.__ruizOriginal||saved.textContent;if(!saved.__ruizOriginal)saved.__ruizOriginal=raw;var m=raw.match(/^Catálogo guardado (.+)\. La lista del pedido se guarda también en este teléfono\.$/);if(m){var translated=en?'Catalog saved '+m[1]+'. The order list is also saved on this device.':'目录已保存 '+m[1]+'。订单清单也保存在此设备上。';if(saved.textContent!==translated)saved.textContent=translated;}}
   document.querySelectorAll('.product-card[data-code]').forEach(function(card){var code=card.getAttribute('data-code'),p=en?(window.RUIZ_EN_PRODUCTS||{})[code]:(window.RUIZ_ZH_PRODUCTS||{})[code];if(!p)return;card.querySelectorAll('a[aria-label],button[aria-label],button[title]').forEach(function(el){['aria-label','title'].forEach(function(attr){var raw=el.getAttribute(attr);if(!raw)return;if(!el.__ruizBaseAttrs)el.__ruizBaseAttrs={};if(!el.__ruizBaseAttrs[attr])el.__ruizBaseAttrs[attr]=raw;raw=el.__ruizBaseAttrs[attr];var out=raw;if(/^Consultar por WhatsApp por /.test(raw))out=(en?'Ask about ':'WhatsApp 咨询：')+p.name;if(/^Ver QR de /.test(raw))out=(en?'View QR for ':'查看二维码：')+p.name;if(/^Abrir presentación de /.test(raw))out=(en?'Open demo for ':'查看演示：')+p.name;if(/^Agregar .+ al pedido$/.test(raw))out=(en?'Add ':'将')+p.name+(en?' to order':'加入订单');if(/^Elegir color de /.test(raw))out=(en?'Choose a colour for ':'选择颜色：')+p.name;el.setAttribute(attr,out);});});});
  }
+ var originalApply=window.applyLanguage;if(typeof originalApply==='function'){window.applyLanguage=function(){var result=originalApply.apply(this,arguments);polish();return result;};}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',polish,{once:true});else polish();
- window.addEventListener('load',polish,{once:true});
- var queued=false;new MutationObserver(function(){if(queued)return;queued=true;setTimeout(function(){queued=false;polish()},40)}).observe(document.body,{subtree:true,childList:true,characterData:true});
+ window.addEventListener('load',function(){polish();setTimeout(polish,1500);setTimeout(polish,4000);},{once:true});
 })();
 </script>
 </body>
