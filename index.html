@@ -2286,7 +2286,7 @@ buscar('');
 /* Aplica el idioma guardado al abrir el catálogo. */
 applyLanguage();
 if(window.MutationObserver){
- var languageObserverTimer=0;var languageObserver=new MutationObserver(function(){if(currentLanguage==='en'&&!languageObserverTimer)languageObserverTimer=setTimeout(function(){languageObserverTimer=0;applyLanguage()},250);});
+ var languageObserverTimer=0;var languageObserver=new MutationObserver(function(){if(currentLanguage==='en'&&!languageObserverTimer)languageObserverTimer=setTimeout(function(){languageObserver.disconnect();try{applyLanguage()}finally{languageObserver.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['aria-label','alt','title','placeholder']});languageObserverTimer=0}},250);});
  languageObserver.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['aria-label','alt','title','placeholder']});
 }
 ;;
