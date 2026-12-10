@@ -2050,7 +2050,11 @@ var WORD_EN = {
 };
 function englishText(value){
  var lead=value.match(/^\s*/)?.[0]||'', trail=value.match(/\s*$/)?.[0]||'', v=value.trim();
- if(document.body.classList.contains('catalog-libreria-ruiz')){var exact=window.RUIZ_EN_TEXT||{};if(Object.prototype.hasOwnProperty.call(exact,v))return lead+exact[v]+trail;var stock=v.match(/^✅ (\d+) disponibles?$/);if(stock)return lead+'✅ '+stock[1]+' available'+trail;return value;}
+ if(document.body.classList.contains('catalog-libreria-ruiz')){var exact=window.RUIZ_EN_TEXT||{};if(Object.prototype.hasOwnProperty.call(exact,v))return lead+exact[v]+trail;var stock=v.match(/^✅ (\d+) disponibles?$/);if(stock)return lead+'✅ '+stock[1]+' available'+trail;
+ var counts=v.match(/^(\d+) productos? · (\d+) marcas?$/i);if(counts)return lead+counts[1]+' '+(counts[1]==='1'?'product':'products')+' · '+counts[2]+' '+(counts[2]==='1'?'brand':'brands')+trail;
+ var count=v.match(/^(\d+) productos?$/i);if(count)return lead+count[1]+' '+(count[1]==='1'?'product':'products')+trail;
+ var quantity=v.match(/^(\d+) productos? · (\d+) artículos?$/i);if(quantity)return lead+quantity[1]+' '+(quantity[1]==='1'?'product':'products')+' · '+quantity[2]+' '+(quantity[2]==='1'?'item':'items')+trail;
+ return value;}
  if(EN[v]) return lead+EN[v]+trail;
  if(CAT_EN[v.toLowerCase()]) return lead+CAT_EN[v.toLowerCase()]+trail;
  if(/^\d+ producto(s)? · \d+ marca(s)?$/i.test(v)) return lead+v.replace(/producto(s)?/i,function(_,s){return s?'products':'product'}).replace(/marca(s)?/i,function(_,s){return s?'brands':'brand'})+trail;
