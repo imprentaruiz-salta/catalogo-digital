@@ -11,9 +11,7 @@
         document.querySelectorAll('[data-ruiz-i18n-original]').forEach(function (el) {
           var raw = el.getAttribute('data-ruiz-i18n-original');
           if (raw != null) {
-            ['aria-label', 'title'].forEach(function (a) {
-              if (el.hasAttribute(a)) el.setAttribute(a, raw);
-            });
+            if (el.hasAttribute('aria-label')) el.setAttribute('aria-label', raw);
             el.removeAttribute('data-ruiz-i18n-original');
           }
         });
@@ -26,7 +24,7 @@
         var products = en ? window.RUIZ_EN_PRODUCTS : window.RUIZ_ZH_PRODUCTS;
         var product = products && products[code];
         if (!product) return;
-        card.querySelectorAll('[aria-label], [title]').forEach(function (el) {
+        card.querySelectorAll('[aria-label]').forEach(function (el) {
           var raw = el.getAttribute('data-ruiz-i18n-original');
           if (raw == null) {
             raw = el.getAttribute('aria-label') || el.getAttribute('title') || '';
@@ -40,9 +38,7 @@
           else if (/^Ver detalles de /.test(raw)) value = en ? 'View details for ' + product.name : '查看商品详情：' + product.name;
           else if (/^Agregar .+ al pedido$/.test(raw)) value = en ? 'Add ' + product.name + ' to your order' : '将 ' + product.name + ' 加入订单';
           else if (/^Comprar .+ directo con Mercado Pago$/.test(raw)) value = en ? 'Buy ' + product.name + ' with Mercado Pago' : '通过 Mercado Pago 购买 ' + product.name;
-          ['aria-label', 'title'].forEach(function (a) {
-            if (el.getAttribute(a) && (a !== 'title' || /QR|producto|product/i.test(el.getAttribute(a)))) el.setAttribute(a, value);
-          });
+          el.setAttribute('aria-label', value);
         });
       });
       document.querySelectorAll('.ruiz-ink-widget[aria-label]').forEach(function (el) {
