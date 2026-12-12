@@ -1,0 +1,51 @@
+name: Build and publish Cuenta Ruiz Android APK
+on:
+  push:
+    paths:
+      - 'CuentaRuizAndroid-proyecto.zip'
+      - '.github/workflows/build-cuenta-ruiz.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK packages
+        run: sdkmanager 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Unpack separate Cuenta Ruiz app
+        run: python3 -c "import zipfile; zipfile.ZipFile('CuentaRuizAndroid-proyecto.zip').extractall('.')"
+      - name: Build installable APK
+        run: gradle -p LectorRuizAndroid assembleDebug --no-daemon
+      - name: Verify APK and checksum
+        run: |
+          test -s LectorRuizAndroid/app/build/outputs/apk/debug/app-debug.apk
+          sha256sum LectorRuizAndroid/app/build/outputs/apk/debug/app-debug.apk > LectorRuizAndroid/app/build/outputs/apk/debug/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cuenta-ruiz-foto-apk
+          path: |
+            LectorRuizAndroid/app/build/outputs/apk/debug/app-debug.apk
+            LectorRuizAndroid/app/build/outputs/apk/debug/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+      - name: Publish installable APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: cuenta-ruiz-foto-v1-20261212
+          name: Cuenta Ruiz Foto y total
+          body: 'App Android nueva e independiente de Ruiz Navegador y Lector Ruiz. Cuenta varios artículos con foto, consulta precio vigente, revisa cantidades y calcula total. Tiene también QR y barras. Requiere internet; las fotos se envían a Google para análisis y no se guardan en el catálogo.'
+          files: |
+            LectorRuizAndroid/app/build/outputs/apk/debug/app-debug.apk
+            LectorRuizAndroid/app/build/outputs/apk/debug/SHA256SUMS.txt
+          make_latest: false
