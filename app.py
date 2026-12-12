@@ -983,9 +983,38 @@ def alma_ruiz_workspace_recommend():
         result={'respuesta':answer_text,'recomendaciones':recommendations,'presupuesto_ars':budget,'fuente':'catálogo público vigente','catalogo_total':len(rows)}
         resp=jsonify(result);resp.headers['Cache-Control']='no-store, no-cache, must-revalidate, max-age=0';resp.headers['X-Content-Type-Options']='nosniff';return resp
     except (TimeoutError,_socket.timeout):return jsonify({'error':'Alma tardó en consultar el catálogo. Probá otra vez en un momento.'}),504
-    except Exception:
-        app.logger.warning('Ruiz AI workspace recommendation failed; no invented products returned')
-        return jsonify({'error':'No pude generar sugerencias con seguridad desde el catálogo. Probá otra consulta.'}),502
+    except Exception as exc:
+        # Keep the workspace useful even if the generative explanation service times out:
+        # use the existing catalog-only matcher and still validate every code/price/stock.
+        app.logger.warning('Ruiz AI workspace recommendation fallback: %s',type(exc).__name__)
+        try:
+            if 'rows' not in locals() or not rows:
+                return jsonify({'error':'No pude consultar el catálogo ahora. Probá de nuevo en un momento.'}),503
+            matches=_alma_chat_search(question,rows)
+            fallback=[]
+            row_by_code={str(r.get('codigo') or ''):r for r in rows}
+            for product in matches:
+                source=row_by_code.get(str(product.get('codigo') or ''))
+                if not source: continue
+                price=product.get('precio_ars')
+                if budget is not None and (price is None or price>budget): continue
+                reason_parts=[]
+                query_tokens=set(_alma_chat_tokens(question)); name_tokens=set(_alma_chat_tokens(source.get('nombre'))); brand_tokens=set(_alma_chat_tokens(source.get('marca'))); cat_tokens=set(_alma_chat_tokens(source.get('categoria'))); desc_tokens=set(_alma_chat_tokens(source.get('desc_')))
+                if query_tokens & name_tokens: reason_parts.append('Coincide con palabras del nombre publicado: '+', '.join(sorted(query_tokens & name_tokens)[:3])+'.')
+                elif query_tokens & brand_tokens: reason_parts.append('Coincide con la marca publicada '+str(source.get('marca') or '')+'.')
+                elif query_tokens & cat_tokens: reason_parts.append('Pertenece a la categoría publicada '+str(source.get('categoria') or '')+'.')
+                elif query_tokens & desc_tokens: reason_parts.append('Su descripción publicada incluye términos de tu consulta.')
+                if not reason_parts: reason_parts.append('Es una coincidencia del buscador del catálogo; comprobá que corresponda a lo que necesitás.')
+                product['motivo']=' '.join(reason_parts)
+                fallback.append(product)
+            fallback.sort(key=lambda p:(p.get('precio_ars') is None, float(p.get('precio_ars') or 0), str(p.get('nombre') or '')))
+            answer='No pude completar el razonamiento IA ahora; te muestro coincidencias del buscador basadas únicamente en el catálogo publicado. Revisá los motivos y fichas antes de elegir.'
+            if not fallback:
+                answer='No encontré productos con coincidencia clara y precio publicado dentro de ese presupuesto. Probá ampliar el presupuesto o consultar los datos pendientes.' if budget is not None else 'No encontré una coincidencia clara en el catálogo. Probá con un nombre, marca o color más concreto.'
+            result={'respuesta':answer,'recomendaciones':fallback,'presupuesto_ars':budget,'fuente':'coincidencias verificadas del catálogo público','catalogo_total':len(rows)}
+            resp=jsonify(result);resp.headers['Cache-Control']='no-store, no-cache, must-revalidate, max-age=0';resp.headers['X-Content-Type-Options']='nosniff';return resp
+        except Exception:
+            return jsonify({'error':'No pude consultar el catálogo ahora. Probá de nuevo en un momento.'}),503
 
 @app.route('/api/libreria/cuenta-foto',methods=['POST'])
 def ruiz_photo_tally_identify():
