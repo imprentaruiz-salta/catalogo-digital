@@ -17,9 +17,17 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
-      - name: Install Android SDK packages
-        run: sdkmanager 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Install Android SDK
+        run: |
+          mkdir -p "$ANDROID_HOME/cmdline-tools/latest"
+          if [ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/android-sdk-tools.zip
+            mkdir -p /tmp/android-tools-unpack
+            python3 -c "import zipfile; zipfile.ZipFile('/tmp/android-sdk-tools.zip').extractall('/tmp/android-tools-unpack')"
+            mv /tmp/android-tools-unpack/cmdline-tools/* "$ANDROID_HOME/cmdline-tools/latest/"
+          fi
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0'
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
@@ -44,7 +52,7 @@ jobs:
         with:
           tag_name: cuenta-ruiz-foto-v1-20261212
           name: Cuenta Ruiz Foto y total
-          body: 'App Android nueva e independiente de Ruiz Navegador y Lector Ruiz. Cuenta varios artículos con foto, consulta precio vigente, revisa cantidades y calcula total. Tiene también QR y barras. Requiere internet; las fotos se envían a Google para análisis y no se guardan en el catálogo.'
+          body: 'App Android nueva e independiente de Ruiz Navegador y Lector Ruiz. Cuenta varios artículos con foto, consulta precio vigente, revisa cantidades y calcula total. Requiere internet; las fotos se envían a Google para análisis y no se guardan en el catálogo.'
           files: |
             LectorRuizAndroid/app/build/outputs/apk/debug/app-debug.apk
             LectorRuizAndroid/app/build/outputs/apk/debug/SHA256SUMS.txt
