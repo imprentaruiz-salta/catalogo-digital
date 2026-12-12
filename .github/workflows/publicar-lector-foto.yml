@@ -1,0 +1,32 @@
+name: Publicar APK Lector Ruiz Foto
+on:
+  push:
+    paths:
+      - .github/workflows/publicar-lector-foto.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar APK compilado
+        uses: actions/download-artifact@v4
+        with:
+          name: lector-ruiz-android-apk
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: 49031511415
+      - name: Verificar archivo
+        run: |
+          ls -lh
+          test -s app-debug.apk
+          sha256sum app-debug.apk > SHA256SUMS.txt
+      - name: Publicar descarga
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: lector-ruiz-foto-v2-20261212
+          name: Lector Ruiz QR y Cuenta por Foto
+          files: |
+            app-debug.apk
+            SHA256SUMS.txt
