@@ -267,6 +267,17 @@ def init_db():
             try: db.execute(f"ALTER TABLE ruiz_mp_orders ADD COLUMN {col} {definition}")
             except sqlite3.OperationalError: pass
         db.execute("CREATE INDEX IF NOT EXISTS idx_ruiz_mp_orders_status_expiry ON ruiz_mp_orders(status,expires_at)")
+        db.execute("""CREATE TABLE IF NOT EXISTS ruiz_cart_orders (
+            ref TEXT PRIMARY KEY, items_json TEXT NOT NULL, buyer_name TEXT NOT NULL,
+            phone TEXT NOT NULL, delivery TEXT NOT NULL, total REAL NOT NULL,
+            amount_due REAL NOT NULL, payment_method TEXT NOT NULL,
+            status TEXT NOT NULL, expires_at TEXT NOT NULL,
+            payment_id TEXT DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        )""")
+        db.execute("CREATE INDEX IF NOT EXISTS idx_ruiz_cart_orders_status_expiry ON ruiz_cart_orders(status,expires_at)")
+        for col,definition in [('receipt_path',"TEXT DEFAULT ''"),('receipt_mime',"TEXT DEFAULT ''")]:
+            try:db.execute(f"ALTER TABLE ruiz_cart_orders ADD COLUMN {col} {definition}")
+            except sqlite3.OperationalError:pass
         # Keep the pre-existing product seed; the admin can replace it.
         db.commit()
 
@@ -1790,6 +1801,172 @@ def ruiz_transferencia_product(code):
     return response
 
 
+@app.route('/api/libreria/pedido',methods=['POST'])
+def api_ruiz_cart_order():
+    """Validate the entire cart against live prices/stock, reserve it, and start a verified payment."""
+    data=request.get_json(silent=True) or {}
+    name=' '.join(str(data.get('nombre') or '').split())[:120]
+    phone=' '.join(str(data.get('celular') or '').split())[:40]
+    delivery=' '.join(str(data.get('entrega') or 'Retiro en el local').split())[:180]
+    method=str(data.get('pago_tipo') or '').strip().lower()
+    raw=data.get('items')
+    if not name or not phone: return jsonify(ok=False,error='Completá nombre y celular.'),400
+    if method not in ('mercadopago','transferencia'): return jsonify(ok=False,error='Elegí Mercado Pago o transferencia.'),400
+    if not isinstance(raw,list) or not raw or len(raw)>80: return jsonify(ok=False,error='El pedido está vacío o tiene demasiados artículos.'),400
+    quantities={}
+    try:
+        for item in raw:
+            if not isinstance(item,dict): continue
+            code=str(item.get('code') or item.get('codigo') or '').strip()
+            qty=int(item.get('qty') or item.get('cantidad') or 0)
+            if not code or len(code)>120 or qty<1 or qty>999: raise ValueError()
+            quantities[code]=quantities.get(code,0)+qty
+        if not quantities or any(q>999 for q in quantities.values()): raise ValueError()
+    except (TypeError,ValueError): return jsonify(ok=False,error='Revisá los productos y cantidades del pedido.'),400
+    now=datetime.now(timezone.utc);now_iso=now.isoformat(timespec='seconds')
+    expiry=now+timedelta(hours=2 if method=='transferencia' else 1)
+    ref='LR-CART-'+uuid.uuid4().hex[:24].upper()
+    try:
+        visible=_alma_visible_catalog_codes()
+        with get_db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            # Release expired reservations for uncompleted online checkouts.
+            expired=db.execute("SELECT ref,items_json FROM ruiz_cart_orders WHERE status IN ('payment_pending','transfer_pending','transfer_reported') AND expires_at<=?",(now_iso,)).fetchall()
+            for old in expired:
+                try: old_items=json.loads(old['items_json'])
+                except Exception: old_items=[]
+                for it in old_items:
+                    if it.get('code') in visible:
+                        db.execute("UPDATE productos SET stock_actual=COALESCE(stock_actual,0)+? WHERE codigo=? AND catalogo_slug='libreria-ruiz'",(int(it.get('qty') or 0),it.get('code')))
+                db.execute("UPDATE ruiz_cart_orders SET status='expired',updated_at=? WHERE ref=? AND status IN ('payment_pending','transfer_pending','transfer_reported')",(now_iso,old['ref']))
+            products=[];total=0
+            for code,qty in quantities.items():
+                if code not in visible: raise ValueError('Un producto ya no está disponible en el catálogo. Actualizá la mesa y probá de nuevo.')
+                row=db.execute("SELECT codigo,nombre,precio,stock_actual,marca,foto FROM productos WHERE codigo=? AND catalogo_slug='libreria-ruiz' AND activo=1",(code,)).fetchone()
+                if not row: raise ValueError('Un producto ya no está disponible. Actualizá la mesa y probá de nuevo.')
+                price=float(row['precio'] or 0); stock=max(0,int(row['stock_actual'] or 0))
+                if price<=0: raise ValueError('El precio de '+str(row['nombre'])+' no está confirmado. Consultanos antes de pagar.')
+                if stock<qty: raise ValueError('El stock publicado de '+str(row['nombre'])+' no alcanza para '+str(qty)+' unidades. Ajustá la cantidad y probá de nuevo.')
+                subtotal=round(price*qty,2);total+=subtotal
+                products.append({'code':code,'name':str(row['nombre']),'qty':qty,'unit_price':price,'subtotal':subtotal,'brand':str(row['marca'] or ''),'image':str(row['foto'] or '')})
+            total=round(total,2)
+            amount_due=round(total if method=='transferencia' or data.get('modalidad')!='sena' else total/2,2)
+            for it in products:
+                changed=db.execute("UPDATE productos SET stock_actual=stock_actual-? WHERE codigo=? AND catalogo_slug='libreria-ruiz' AND stock_actual>=?",(it['qty'],it['code'],it['qty'])).rowcount
+                if changed!=1: raise ValueError('El stock de un producto acaba de cambiar. Actualizá el pedido y probá de nuevo.')
+            status='transfer_pending' if method=='transferencia' else 'payment_pending'
+            db.execute('INSERT INTO ruiz_cart_orders(ref,items_json,buyer_name,phone,delivery,total,amount_due,payment_method,status,expires_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',(ref,json.dumps(products,ensure_ascii=False),name,phone,delivery,total,amount_due,method,status,expiry.isoformat(timespec='seconds'),now_iso,now_iso))
+            db.commit()
+        cloud_sync_background()
+        if method=='transferencia':
+            return jsonify(ok=True,metodo=method,estado=status,pedido_id=ref,total=total,monto_pago=amount_due,alias='libreriaruiz.fiwind',expires_at=expiry.isoformat(timespec='seconds'),mensaje='Transferencia pendiente de acreditación. El pedido se confirma cuando Librería Ruíz verifique el pago.'),201
+        pay_items=([{'id':it['code'],'title':it['name'][:256],'quantity':it['qty'],'currency_id':'ARS','unit_price':it['unit_price']} for it in products] if amount_due==total else [{'id':ref,'title':'Seña del pedido '+ref,'quantity':1,'currency_id':'ARS','unit_price':amount_due}])
+        payload={'items':pay_items,'external_reference':ref,'notification_url':RUÍZ_MP_WEBHOOK_URL,
+            'back_urls':{'success':RUÍZ_MP_RETURN_URL+'?estado=retorno&pedido='+urllib.parse.quote(ref),'pending':RUÍZ_MP_RETURN_URL+'?estado=pendiente&pedido='+urllib.parse.quote(ref),'failure':RUÍZ_MP_RETURN_URL+'?estado=problema&pedido='+urllib.parse.quote(ref)},
+            'auto_return':'approved','statement_descriptor':'LIBRERIA RUIZ','expires':True,
+            'expiration_date_from':(now-timedelta(minutes=5)).isoformat(timespec='seconds'),'expiration_date_to':expiry.isoformat(timespec='seconds'),
+            'metadata':{'catalogo':'libreria-ruiz','modalidad':'pedido_completo','pedido':ref,'total_pedido':total,'monto_pago':amount_due,'cliente':name,'celular':phone}}
+        pref=_ruiz_mp_request('/checkout/preferences','POST',payload)
+        checkout=pref.get('init_point')
+        if not checkout: raise RuntimeError('Mercado Pago no devolvió un enlace de pago')
+        with get_db() as db: db.execute('UPDATE ruiz_cart_orders SET updated_at=? WHERE ref=?',(datetime.now(timezone.utc).isoformat(timespec='seconds'),ref));db.commit()
+        cloud_sync_background()
+        return jsonify(ok=True,metodo=method,estado='payment_pending',pedido_id=ref,total=total,monto_pago=amount_due,checkout_url=checkout),201
+    except ValueError as exc:
+        try:
+            with get_db() as db: db.rollback()
+        except Exception: pass
+        return jsonify(ok=False,error=str(exc)),409
+    except Exception:
+        app.logger.exception('Complete Librería Ruiz checkout failed')
+        try:
+            with get_db() as db:
+                row=db.execute('SELECT items_json,status FROM ruiz_cart_orders WHERE ref=?',(ref,)).fetchone()
+                if row and row['status']=='payment_pending':
+                    for it in json.loads(row['items_json']):db.execute("UPDATE productos SET stock_actual=COALESCE(stock_actual,0)+? WHERE codigo=? AND catalogo_slug='libreria-ruiz'",(it['qty'],it['code']))
+                    db.execute("UPDATE ruiz_cart_orders SET status='preference_error',updated_at=? WHERE ref=?",(datetime.now(timezone.utc).isoformat(timespec='seconds'),ref));db.commit()
+            cloud_sync_background()
+        except Exception:app.logger.exception('Could not release complete order reservation')
+        return jsonify(ok=False,error='No se pudo iniciar Mercado Pago. No se confirmó ningún cobro; podés reintentar.'),503
+
+@app.route('/api/libreria/pedido/<ref>',methods=['GET'])
+def api_ruiz_cart_order_status(ref):
+    if not __import__('re').fullmatch(r'LR-CART-[A-F0-9]{24}',str(ref or '')):return jsonify(ok=False,error='Pedido no encontrado.'),404
+    with get_db() as db: row=db.execute('SELECT ref,total,amount_due,payment_method,status,delivery,buyer_name FROM ruiz_cart_orders WHERE ref=?',(ref,)).fetchone()
+    if not row:return jsonify(ok=False,error='Pedido no encontrado.'),404
+    return jsonify(ok=True,pedido_id=row['ref'],total=row['total'],monto_pago=row['amount_due'],metodo=row['payment_method'],estado=row['status'],entrega=row['delivery'],cliente=row['buyer_name'])
+
+@app.route('/api/libreria/pedido/transferencia-aviso',methods=['POST'])
+def api_ruiz_transfer_notice():
+    ref=str(request.form.get('pedido_id') or ((request.get_json(silent=True) or {}).get('pedido_id') if request.is_json else '') or '')
+    if not __import__('re').fullmatch(r'LR-CART-[A-F0-9]{24}',ref):return jsonify(ok=False,error='Pedido no encontrado.'),404
+    receipt=request.files.get('comprobante');saved_path='';saved_mime=''
+    if receipt and receipt.filename:
+        mime=(receipt.mimetype or '').lower().split(';')[0].strip();ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','application/pdf':'pdf'}.get(mime)
+        if not ext:return jsonify(ok=False,error='Adjuntá un comprobante JPG, PNG, WEBP o PDF.'),400
+        data=receipt.read(12*1024*1024+1)
+        if len(data)>12*1024*1024:return jsonify(ok=False,error='El comprobante supera 12 MB.'),413
+        saved_path='cart-orders/'+ref+'/comprobante.'+ext;saved_mime=mime
+        try:
+            with _ruiz_private_storage_request(saved_path,'POST',data,mime) as response:response.read()
+        except Exception:app.logger.exception('Private transfer receipt upload failed');return jsonify(ok=False,error='No se pudo guardar el comprobante privado. Probá de nuevo.'),503
+    now=datetime.now(timezone.utc);now_iso=now.isoformat(timespec='seconds')
+    with get_db() as db:
+        db.execute('BEGIN IMMEDIATE');order=db.execute('SELECT * FROM ruiz_cart_orders WHERE ref=?',(ref,)).fetchone()
+        if not order or order['payment_method']!='transferencia':db.rollback();return jsonify(ok=False,error='No encontré ese pedido de transferencia.'),404
+        if order['status'] not in ('transfer_pending','transfer_reported'):db.rollback();return jsonify(ok=False,error='Este pedido ya no está pendiente de aviso.'),409
+        db.execute("UPDATE ruiz_cart_orders SET status='transfer_reported',receipt_path=CASE WHEN ?!='' THEN ? ELSE receipt_path END,receipt_mime=CASE WHEN ?!='' THEN ? ELSE receipt_mime END,expires_at=?,updated_at=? WHERE ref=?",(saved_path,saved_path,saved_mime,saved_mime,(now+timedelta(hours=24)).isoformat(timespec='seconds'),now_iso,ref));db.commit()
+    cloud_sync_background();token=os.environ.get('TELEGRAM_BOT_TOKEN','').strip();chat=os.environ.get('TELEGRAM_CHAT_ID','8899404755').strip();sent=False
+    if token and chat:
+        try:
+            summary='\n'.join('• '+str(x['qty'])+' × '+x['name'] for x in json.loads(order['items_json']));amount=format(float(order['amount_due']),',.2f').replace(',','X').replace('.',',').replace('X','.');proof='\nComprobante adjunto en la bandeja privada: /admin/pagos-pedidos' if saved_path else '\nEl cliente no adjuntó archivo.'
+            text='🏦 AVISO DE TRANSFERENCIA · Librería Ruíz\nPedido '+ref+'\nCliente: '+order['buyer_name']+' · '+order['phone']+'\nImporte informado: ARS '+amount+'\n'+summary+proof+'\n\nDestino: libreriaruiz.fiwind. Verificá la acreditación real en Fiwind antes de confirmar. Retiro: '+order['delivery']
+            req=urllib.request.Request('https://api.telegram.org/bot'+token+'/sendMessage',data=json.dumps({'chat_id':chat,'text':text},ensure_ascii=False).encode(),method='POST',headers={'Content-Type':'application/json'})
+            with urllib.request.urlopen(req,timeout=15) as response:sent=bool(json.loads(response.read().decode()).get('ok'))
+        except Exception:app.logger.exception('Transfer report Telegram notification failed')
+    return jsonify(ok=True,estado='transfer_reported',notification_sent=sent,mensaje='Aviso recibido. El pago sigue pendiente hasta verificar la acreditación.'),200
+
+@app.route('/admin/pagos-pedidos/comprobante/<ref>')
+@login_required
+def ruiz_cart_order_receipt(ref):
+    if not __import__('re').fullmatch(r'LR-CART-[A-F0-9]{24}',ref):return ('No encontrado',404)
+    with get_db() as db:row=db.execute('SELECT receipt_path,receipt_mime FROM ruiz_cart_orders WHERE ref=?',(ref,)).fetchone()
+    if not row or not row['receipt_path']:return ('No encontrado',404)
+    try:
+        with _ruiz_private_storage_request(row['receipt_path']) as response:raw=response.read(12*1024*1024+1)
+        return send_file(io.BytesIO(raw),mimetype=row['receipt_mime'] or 'application/octet-stream',as_attachment=False,download_name=ref+'-comprobante')
+    except Exception:app.logger.exception('Could not read private transfer receipt');return ('No se pudo abrir el comprobante',503)
+
+@app.route('/admin/pagos-pedidos',methods=['GET','POST'])
+@login_required
+def ruiz_cart_orders_admin():
+    csrf=session.setdefault('ruiz_cart_admin_csrf',uuid.uuid4().hex)
+    notice=''
+    if request.method=='POST':
+        supplied=str(request.form.get('csrf') or '')
+        ref=str(request.form.get('ref') or '')
+        if not hmac.compare_digest(supplied,csrf):return ('Solicitud vencida. Actualizá la página.',400)
+        if not __import__('re').fullmatch(r'LR-CART-[A-F0-9]{24}',ref):return ('Pedido no encontrado.',404)
+        with get_db() as db:
+            db.execute('BEGIN IMMEDIATE');order=db.execute('SELECT * FROM ruiz_cart_orders WHERE ref=?',(ref,)).fetchone()
+            if not order or order['status']!='transfer_reported':db.rollback();return ('Ese pedido no está informado como transferencia pendiente.',409)
+            db.execute("UPDATE ruiz_cart_orders SET status='approved_transfer',updated_at=? WHERE ref=?",(datetime.now(timezone.utc).isoformat(timespec='seconds'),ref));db.commit()
+        cloud_sync_background()
+        token=os.environ.get('TELEGRAM_BOT_TOKEN','').strip();chat=os.environ.get('TELEGRAM_CHAT_ID','8899404755').strip()
+        if token and chat:
+            try:
+                message='✅ TRANSFERENCIA VERIFICADA · Librería Ruíz\nPedido '+ref+'\nCliente: '+order['buyer_name']+' · '+order['phone']+'\nImporte: ARS '+format(float(order['amount_due']),',.2f').replace(',','X').replace('.',',').replace('X','.')+'\nRetiro/entrega: '+order['delivery']
+                req=urllib.request.Request('https://api.telegram.org/bot'+token+'/sendMessage',data=json.dumps({'chat_id':chat,'text':message},ensure_ascii=False).encode(),method='POST',headers={'Content-Type':'application/json'})
+                with urllib.request.urlopen(req,timeout=15) as response:response.read()
+            except Exception:app.logger.exception('Transfer verification Telegram notification failed')
+        notice='Transferencia marcada como verificada. Pedido '+ref+'.'
+    with get_db() as db:rows=db.execute("SELECT * FROM ruiz_cart_orders WHERE status IN ('payment_pending','transfer_pending','transfer_reported','approved','approved_transfer','expired','preference_error') ORDER BY created_at DESC LIMIT 150").fetchall()
+    html="""<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pedidos y pagos · Librería Ruíz</title><body style="font:15px system-ui;background:#f2f6f7;color:#263d45;margin:0;padding:20px"><main style="max-width:900px;margin:auto"><a href="/admin/">← Volver al panel</a><h1>Pedidos y pagos de Librería Ruíz</h1><p>Las transferencias solo se marcan pagadas después de verificar la acreditación real en Fiwind. Mercado Pago se confirma por webhook oficial.</p>{% if notice %}<p style="background:#dcfce7;padding:12px;border-radius:9px">{{notice}}</p>{% endif %}{% for o in rows %}<article style="background:white;border:1px solid #dde8e5;border-radius:12px;padding:14px;margin:12px 0"><h2 style="font-size:17px">{{o.ref}} · {{o.status}}</h2><p>{{o.buyer_name}} · {{o.phone}}<br>Total: ARS {{'%.2f'|format(o.total)}} · A pagar: ARS {{'%.2f'|format(o.amount_due)}}<br>{{o.payment_method}} · {{o.delivery}}<br>{{o.created_at}}</p>{% if o.receipt_path %}<p><a href='/admin/pagos-pedidos/comprobante/{{o.ref}}'>Abrir comprobante adjunto (privado)</a></p>{% endif %}<ul>{% for i in oitems(o.items_json) %}<li>{{i.qty}} × {{i.name}} · ARS {{'%.2f'|format(i.unit_price)}} c/u</li>{% endfor %}</ul>{% if o.status=='transfer_reported' %}<form method="post"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="ref" value="{{o.ref}}"><button style="padding:11px 16px;background:#087f5b;color:white;border:0;border-radius:9px;font-weight:700">Ya verifiqué en Fiwind · confirmar pago</button></form>{% endif %}</article>{% else %}<p>No hay pedidos todavía.</p>{% endfor %}</main></body></html>"""
+    def oitems(value):
+        try:return json.loads(value)
+        except Exception:return []
+    return make_response(render_template_string(html,rows=rows,notice=notice,csrf=csrf,oitems=oitems),200,{'Cache-Control':'no-store'})
+
 @app.route('/api/mercadopago/webhook',methods=['POST'])
 def ruiz_mercadopago_webhook():
     # Do not trust the notification body. Fetch the payment from Mercado Pago and verify it.
@@ -1804,6 +1981,31 @@ def ruiz_mercadopago_webhook():
             app.logger.error('Mercado Pago collector mismatch for payment %s',payment_id)
             return ('',200)
         ref=str(payment.get('external_reference') or '')
+        if ref.startswith('LR-CART-'):
+            notify=False
+            with get_db() as db:
+                db.execute('BEGIN IMMEDIATE')
+                order=db.execute('SELECT * FROM ruiz_cart_orders WHERE ref=?',(ref,)).fetchone()
+                if not order:db.rollback();return ('',200)
+                amount=round(float(payment.get('transaction_amount') or 0),2)
+                if abs(amount-float(order['amount_due']))>0.01 or str(payment.get('currency_id') or '')!='ARS':
+                    db.rollback();app.logger.error('Cart payment amount/currency mismatch for %s',ref);return ('',200)
+                if order['payment_method']!='mercadopago':db.rollback();return ('',200)
+                if order['status']=='payment_pending':
+                    db.execute("UPDATE ruiz_cart_orders SET status='approved',payment_id=?,updated_at=? WHERE ref=? AND status='payment_pending'",(str(payment_id),datetime.now(timezone.utc).isoformat(timespec='seconds'),ref))
+                    notify=db.execute('SELECT changes()').fetchone()[0]==1
+                db.commit()
+            if notify:
+                cloud_sync_background();token=os.environ.get('TELEGRAM_BOT_TOKEN','').strip();chat=os.environ.get('TELEGRAM_CHAT_ID','8899404755').strip()
+                if token and chat:
+                    try:
+                        items=json.loads(order['items_json']);summary='\n'.join('• '+str(x['qty'])+' × '+x['name']+' · ARS '+format(float(x['subtotal']),',.2f').replace(',','X').replace('.',',').replace('X','.') for x in items)
+                        paid=format(float(order['amount_due']),',.2f').replace(',','X').replace('.',',').replace('X','.')
+                        text='✅ PAGO MERCADO PAGO APROBADO · Librería Ruíz\nPedido '+ref+'\nCliente: '+order['buyer_name']+' · '+order['phone']+'\n'+summary+'\nTotal: ARS '+format(float(order['total']),',.2f').replace(',','X').replace('.',',').replace('X','.')+'\nPagado: ARS '+paid+' · Mercado Pago '+str(payment_id)+'\nRetiro/entrega: '+order['delivery']+'\nCoordiná el retiro con el cliente.'
+                        req=urllib.request.Request('https://api.telegram.org/bot'+token+'/sendMessage',data=json.dumps({'chat_id':chat,'text':text},ensure_ascii=False).encode(),method='POST',headers={'Content-Type':'application/json'})
+                        with urllib.request.urlopen(req,timeout=15) as response:response.read()
+                    except Exception:app.logger.exception('Paid cart order Telegram notification failed')
+            return ('',200)
         if not ref.startswith('LRMP-'): return ('',200)
         notify=False;stock_issue=False
         with get_db() as db:
@@ -1856,9 +2058,8 @@ def ruiz_mercadopago_webhook():
 
 @app.route('/pago/resultado')
 def ruiz_pago_resultado():
-    html='''<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Resultado del pago · Librería Ruiz</title><body style="font:16px system-ui;background:#f3f7fb;color:#20354b;margin:0;padding:24px"><main style="max-width:520px;margin:8vh auto;background:white;padding:24px;border-radius:18px;box-shadow:0 8px 26px #1232"><h1 id="title" style="color:#103b67">Volviste de Mercado Pago</h1><p id="message">El pago queda confirmado cuando la tienda recibe y verifica la notificación oficial de Mercado Pago. Retiro o envío se coordina aparte.</p><a href="https://wa.me/5493872101274?text=Hola%2C%20hice%20una%20compra%20en%20el%20cat%C3%A1logo%20de%20Librer%C3%ADa%20Ruiz.%20Quiero%20coordinar%20el%20retiro%20o%20env%C3%ADo." target="_blank" rel="noopener" id="contact" style="display:block;text-align:center;background:#25D366;color:white;padding:13px;border-radius:10px;text-decoration:none;font-weight:700;margin-top:16px">Coordinar retiro o envío por WhatsApp</a><a href="/c/libreria-ruiz" style="display:block;text-align:center;background:#087447;color:white;padding:13px;border-radius:10px;text-decoration:none;font-weight:700;margin-top:12px">Volver a Librería Ruiz</a></main><script>var state=new URLSearchParams(location.search).get('estado'),title=document.getElementById('title'),message=document.getElementById('message'),contact=document.getElementById('contact');if(state==='pendiente'){title.textContent='Pago pendiente';message.textContent='Mercado Pago todavía informa el pago como pendiente. No vuelvas a pagar sin revisar primero tu cuenta. Si ya ves un débito, escribinos para revisarlo.';contact.textContent='Consultar pago pendiente por WhatsApp';contact.href='https://wa.me/5493872101274?text=Hola%2C%20hice%20una%20compra%20en%20el%20cat%C3%A1logo%20de%20Librer%C3%ADa%20Ruiz%20y%20el%20pago%20figura%20pendiente.%20%C2%BFMe%20ayudan%20a%20revisarlo%3F'}else if(state==='problema'){title.textContent='Pago no completado';message.textContent='Mercado Pago no informa un pago aprobado. Si ya ves el débito en tu cuenta, escribinos antes de volver a pagar.';contact.textContent='Consultar el pago por WhatsApp';contact.href='https://wa.me/5493872101274?text=Hola%2C%20intent%C3%A9%20pagar%20una%20compra%20del%20cat%C3%A1logo%20de%20Librer%C3%ADa%20Ruiz%20y%20quiero%20consultar%20el%20estado%20antes%20de%20volver%20a%20intentar.'}else{title.textContent='Gracias';message.textContent='Volviste de Mercado Pago. La tienda confirma el pago cuando recibe y verifica su notificación oficial. El retiro o envío se coordina por WhatsApp.'}</script></body></html>'''
-    return make_response(html,200,{'Cache-Control':'no-store'})
-
+    page="""<!doctype html><html lang='es'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><meta name='robots' content='noindex,nofollow'><title>Resultado del pago · Librería Ruíz</title><body style='font:16px system-ui;background:#f3f7fb;color:#20354b;margin:0;padding:24px'><main style='max-width:520px;margin:8vh auto;background:white;padding:24px;border-radius:18px;box-shadow:0 8px 26px #1232'><h1 id='title' style='color:#103b67'>Verificando tu pago</h1><p id='message'>El pedido queda confirmado cuando Mercado Pago aprueba el pago y la tienda recibe la notificación oficial.</p><a id='contact' href='https://wa.me/5493872101274' target='_blank' rel='noopener' style='display:block;text-align:center;background:#25D366;color:white;padding:13px;border-radius:10px;text-decoration:none;font-weight:700;margin-top:16px'>Consultar con Librería Ruíz</a><a href='/c/libreria-ruiz' style='display:block;text-align:center;background:#087447;color:white;padding:13px;border-radius:10px;text-decoration:none;font-weight:700;margin-top:12px'>Volver a Librería Ruíz</a></main><script>var state=new URLSearchParams(location.search).get('estado'),ref=new URLSearchParams(location.search).get('pedido'),h=document.getElementById('title'),m=document.getElementById('message'),a=document.getElementById('contact');if(state==='pendiente'){h.textContent='Pago pendiente';m.textContent='Mercado Pago todavía no informa aprobación. No vuelvas a pagar si ves un débito en tu cuenta.'}else if(state==='problema'){h.textContent='Pago no confirmado';m.textContent='No llegó una aprobación. Si ves un débito, consultanos antes de volver a pagar.'}else{h.textContent='Esperando confirmación oficial';m.textContent='Consultando el estado oficial del pago…'}if(ref){a.href='https://wa.me/5493872101274?text='+encodeURIComponent('Hola, consulto por el pedido '+ref+' de Librería Ruíz.');var n=0;async function check(){try{var r=await fetch('/api/libreria/pedido/'+encodeURIComponent(ref)),d=await r.json();if(d.estado==='approved'){h.textContent='✅ ¡Pago confirmado!';m.textContent='Tu pedido '+ref+' está confirmado por '+new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:0}).format(d.total)+'. Coordiná el retiro por WhatsApp.';a.textContent='Coordinar retiro';clearInterval(timer)}else if(d.estado==='expired'||d.estado==='preference_error'){h.textContent='Pedido pendiente de revisar';m.textContent='No repitas el pago. Escribinos para revisar el estado del pedido.';clearInterval(timer)}else if(n++>50){m.textContent='Todavía no llegó la aprobación oficial. Volvé a consultar en unos minutos; no repitas el pago si ves un débito.'}}catch(e){}}var timer=setInterval(check,5000);check()}</script></body></html>"""
+    return make_response(page,200,{'Cache-Control':'no-store'})
 
 @app.route('/product-code/<code>/<kind>.svg')
 def ruiz_product_code_svg(code,kind):
