@@ -3545,5 +3545,158 @@ document.addEventListener('ruiz-alma-cart-updated',refreshScene);var itemList=do
 })();
 </script>
 
+<script>
+(function () {
+  'use strict';
+  var root = document.getElementById('ruizAiWorkspace');
+  if (!root) return;
+  var button = document.getElementById('raiBuildGo');
+  var queryInput = document.getElementById('raiBuildNeed');
+  var status = document.getElementById('raiBuildStatus');
+  var resultBox = document.getElementById('raiBuildResults');
+  var budgetInput = document.getElementById('raiBudget');
+  if (!button || !queryInput || !status || !resultBox) return;
+  var currentItems = [];
+  function money(value) { return 'ARS ' + Math.round(Number(value) || 0).toLocaleString('es-AR'); }
+  function imageUrl(value) {
+    if (!value) return '';
+    if (/^https?:\/\//i.test(value) || value.charAt(0) === '/') return value;
+    return '/static/uploads/' + value;
+  }
+  function getCart() { if (!window.cart) window.cart = {}; return window.cart; }
+  function cartTotal() {
+    var cart = getCart();
+    return Object.keys(cart).reduce(function (sum, code) {
+      var item = cart[code] || {};
+      return sum + (Number(item.price || item.precio_ars) || 0) * (Number(item.qty) || 0);
+    }, 0);
+  }
+  function updateScene() {
+    var destination = document.getElementById('raiSceneItems');
+    var empty = document.getElementById('raiSceneEmpty');
+    var count = document.getElementById('raiSceneCount');
+    if (!destination) return;
+    destination.replaceChildren();
+    var cart = getCart();
+    var chosen = Object.keys(cart).map(function (code) {
+      var item = cart[code] || {};
+      return { name: item.name || item.nombre || 'Producto', image: item.image || item.foto || '', price: Number(item.price || item.precio_ars) || 0, qty: Number(item.qty) || 1 };
+    });
+    if (empty) empty.hidden = chosen.length > 0;
+    if (count) count.textContent = chosen.length ? chosen.length + (chosen.length === 1 ? ' producto elegido' : ' productos elegidos') : 'Todavía no agregaste productos';
+    chosen.slice(0, 8).forEach(function (item) {
+      var card = document.createElement('div'); card.className = 'rai-scene-product';
+      var img = document.createElement('img'); img.src = imageUrl(item.image); img.alt = ''; img.onerror = function () { img.hidden = true; };
+      var name = document.createElement('strong'); name.textContent = item.name;
+      var price = document.createElement('small'); price.textContent = item.price ? money(item.price) + ' · ' + item.qty + ' u.' : 'Precio a confirmar';
+      card.append(img, name, price); destination.append(card);
+    });
+  }
+  function refreshCart() {
+    try { if (window.saveCart) window.saveCart(); } catch (e) {}
+    try { if (window.updateUI) window.updateUI(); } catch (e) {}
+    try { document.dispatchEvent(new CustomEvent('ruiz-alma-cart-updated')); } catch (e) {}
+    updateScene();
+  }
+  function addOne(item) {
+    var price = Number(item.precio_ars) || 0;
+    var ceiling = Number(budgetInput && budgetInput.value) || 0;
+    if (!item.codigo || price <= 0 || Number(item.stock) <= 0) {
+      status.textContent = 'No lo agregué: el producto no tiene precio y stock confirmados.'; return false;
+    }
+    if (ceiling && cartTotal() + price > ceiling) {
+      status.textContent = 'Ese producto superaría tu presupuesto. Elegí otro o ajustá el monto.'; return false;
+    }
+    var cart = getCart();
+    var before = cart[item.codigo] ? Number(cart[item.codigo].qty) || 0 : 0;
+    if (typeof window.addToCart !== 'function') {
+      status.textContent = 'No está disponible el pedido del catálogo en este momento.'; return false;
+    }
+    window.addToCart(item.codigo, item.nombre, price, '📚', imageUrl(item.foto), Number(item.stock) || 0);
+    var after = getCart()[item.codigo] ? Number(getCart()[item.codigo].qty) || 0 : before;
+    if (after <= before) { status.textContent = 'No se agregó; revisá el stock publicado.'; return false; }
+    refreshCart();
+    status.textContent = item.nombre + ' ya está en tu mesa. Total actual: ' + money(cartTotal()) + '.';
+    return true;
+  }
+  function showItems(items, purpose, limit) {
+    currentItems = items.slice(); resultBox.replaceChildren(); resultBox.hidden = false;
+    var sum = items.reduce(function (total, item) { return total + (Number(item.precio_ars) || 0); }, 0);
+    var heading = document.createElement('div'); heading.className = 'rai-build-summary';
+    var label = document.createElement('span'); label.textContent = 'PROPUESTA PARA: ' + purpose;
+    var total = document.createElement('strong'); total.textContent = money(sum);
+    heading.append(label, total); resultBox.append(heading);
+    var list = document.createElement('div'); list.className = 'rai-build-list';
+    items.forEach(function (item) {
+      var card = document.createElement('article'); card.className = 'rai-build-item';
+      var img = document.createElement('img'); img.src = imageUrl(item.foto); img.alt = item.nombre || 'Producto del catálogo'; img.loading = 'lazy'; img.onerror = function () { img.hidden = true; };
+      var info = document.createElement('div'); info.className = 'rai-build-item-main';
+      var name = document.createElement('h4'); name.textContent = item.nombre || 'Producto';
+      var meta = document.createElement('small'); meta.textContent = [item.marca || '', Number(item.stock) > 0 ? 'Stock publicado: ' + item.stock : 'Stock a confirmar'].filter(Boolean).join(' · ');
+      var price = document.createElement('strong'); price.className = 'rai-build-price'; price.textContent = Number(item.precio_ars) > 0 ? money(item.precio_ars) + ' c/u' : 'Precio a confirmar';
+      info.append(name, meta, price);
+      var add = document.createElement('button'); add.type = 'button'; add.textContent = '＋ Sumar a mi mesa'; add.disabled = !(Number(item.precio_ars) > 0 && Number(item.stock) > 0);
+      add.addEventListener('click', function () { if (addOne(item)) { add.textContent = '✓ En mi mesa'; add.disabled = true; } });
+      card.append(img, info, add); list.append(card);
+    });
+    resultBox.append(list);
+    var actions = document.createElement('div'); actions.className = 'rai-build-actions';
+    var addAll = document.createElement('button'); addAll.type = 'button';
+    var ready = items.length > 0 && items.every(function (item) { return Number(item.precio_ars) > 0 && Number(item.stock) > 0; });
+    var fits = ready && (!limit || cartTotal() + sum <= limit);
+    addAll.textContent = fits ? '＋ Agregar toda la propuesta' : 'Sumá los productos que elijas'; addAll.disabled = !fits;
+    addAll.addEventListener('click', function () {
+      if (!fits) return;
+      var allAdded = true; items.forEach(function (item) { if (!addOne(item)) allAdded = false; });
+      if (allAdded) { addAll.textContent = '✓ Propuesta agregada'; addAll.disabled = true; }
+    });
+    var viewTable = document.createElement('button'); viewTable.type = 'button'; viewTable.textContent = 'Ver mi mesa';
+    viewTable.addEventListener('click', function () {
+      if (window.showRuizAlmaTab) window.showRuizAlmaTab('mesa');
+      else if (window.openRuizAlmaWorkspace) window.openRuizAlmaWorkspace('mesa');
+    });
+    actions.append(addAll, viewTable); resultBox.append(actions);
+    var note = document.createElement('p'); note.className = 'rai-build-note';
+    note.textContent = limit ? 'Opciones del catálogo. Propuesta total ' + money(sum) + (sum <= limit ? ' · dentro del presupuesto.' : ' · supera el presupuesto; sumá solo las que te sirvan.') : 'Precios tomados del catálogo vigente; confirmá stock y precio al realizar el pedido.';
+    resultBox.append(note);
+    status.textContent = items.length ? 'Encontré ' + items.length + ' opciones. No agregué nada automáticamente: elegí las que quieras.' : 'No encontré opciones con precio confirmado. Probá otro monto o describí la necesidad de otra manera.';
+  }
+  async function buildPlan() {
+    var purpose = queryInput.value.trim();
+    if (!purpose) { status.textContent = 'Contame para qué necesitás armar la mesa.'; queryInput.focus(); return; }
+    var limit = Number(budgetInput && budgetInput.value) || 0;
+    if (!limit) { limit = 10000; if (budgetInput) { budgetInput.value = '10000'; budgetInput.dispatchEvent(new Event('input', { bubbles: true })); } }
+    button.disabled = true; button.textContent = 'Alma está buscando…'; status.textContent = 'Buscando productos reales del catálogo dentro de ' + money(limit) + '…'; resultBox.hidden = true;
+    try {
+      var response = await fetch('/api/libreria/mesa/recomendar', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ pregunta: 'Armame una mesa para ' + purpose + '; recomendá artículos distintos y útiles para ese propósito y respetá el presupuesto total.', presupuesto: limit })
+      });
+      var data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'No se pudo consultar el catálogo.');
+      var items = (data.recomendaciones || []).filter(function (item) { return item && item.codigo; }).slice(0, 6);
+      showItems(items, purpose, limit);
+    } catch (error) { status.textContent = error.message || 'No pude armar la propuesta ahora. Probá de nuevo.'; }
+    finally { button.disabled = false; button.innerHTML = '<span>Armar mesa</span><span aria-hidden="true">→</span>'; }
+  }
+  button.addEventListener('click', buildPlan);
+  queryInput.addEventListener('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); buildPlan(); } });
+  root.querySelectorAll('[data-rai-build-prompt]').forEach(function (preset) {
+    preset.addEventListener('click', function () { queryInput.value = preset.getAttribute('data-rai-build-prompt') || ''; queryInput.focus(); });
+  });
+  root.querySelectorAll('[data-rai-short-budget]').forEach(function (preset) {
+    preset.addEventListener('click', function () {
+      if (!budgetInput) return;
+      var amount = Number(preset.getAttribute('data-rai-short-budget')) || 0;
+      budgetInput.value = amount ? String(amount) : '';
+      budgetInput.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  });
+  updateScene();
+  var list = document.getElementById('raiItems');
+  if (list && window.MutationObserver) new MutationObserver(updateScene).observe(list, { childList: true, subtree: true });
+})();
+
+</script>
 </body>
 </html>
