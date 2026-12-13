@@ -689,10 +689,12 @@ body.catalog-libreria-ruiz .lia-avatar-note{background:#fff8e4;color:#735f2d}
 <script src="/static/i18n/libreria-ruiz-zh.js?v=split2"></script>
 <style>body.catalog-libreria-ruiz .ruiz-category-menu span:not(.ruiz-category-icon):not(.sticky-notes-icon),body.catalog-libreria-ruiz .ruiz-category-carousel-card span:not(.ruiz-category-icon):not(.sticky-notes-icon){display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:center}body.catalog-libreria-ruiz .ruiz-category-menu small,body.catalog-libreria-ruiz .ruiz-category-carousel-card small{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:center}</style>
 
+<style>
 /* One single Alma workspace launcher on Librería Ruiz */
 body.catalog-libreria-ruiz #victoriaRuizWidget,body.catalog-libreria-ruiz #almaChatDialog,body.catalog-libreria-ruiz #almaChatOpen,body.catalog-libreria-ruiz #liaVoiceOpen,body.catalog-libreria-ruiz #ruizVoiceFab,body.catalog-libreria-ruiz #ruizSavedFab,body.catalog-libreria-ruiz #mvOpen,body.catalog-libreria-ruiz #abigailLauncher,body.catalog-libreria-ruiz #abigailNudge{display:none!important;visibility:hidden!important;pointer-events:none!important}
 body.catalog-libreria-ruiz #ruizAiFab{display:flex!important;visibility:visible!important;pointer-events:auto!important;position:fixed!important;z-index:99990!important;left:12px!important;bottom:calc(78px + env(safe-area-inset-bottom,0px))!important;right:auto!important;opacity:1!important;filter:none!important;transform:none!important}
 body.catalog-libreria-ruiz #ruizAiWorkspace{z-index:99999!important}
+</style>
 
 </head>
 <body class="notranslate catalog-{{ catalogo.slug }}{% if catalogo.slug == 'vivero-los-colibries' %} vivero-accordion{% endif %}{% if catalogo.slug == 'limpieza-abigail' %} has-abigail{% elif catalogo.slug == 'libreria-ruiz' %} has-ruiz{% elif catalogo.slug == 'renas-beauty' %} has-renata{% endif %}">
