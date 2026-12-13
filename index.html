@@ -992,6 +992,24 @@ body.catalog-libreria-ruiz #ruizAiWorkspace .rai-build-note{margin:6px 0 0;color
 <style>
 body.catalog-libreria-ruiz #ruizAiWorkspace .rai-build-conversation[hidden]{display:none!important}body.catalog-libreria-ruiz #ruizAiWorkspace .rai-build-conversation{margin-top:9px;padding:10px;border:1px solid #d8e9e2;border-radius:15px;background:linear-gradient(135deg,#f2faf7,#fff8f1)}body.catalog-libreria-ruiz #ruizAiWorkspace .rai-build-conversation-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:7px;color:#325963;font-size:10px}body.catalog-libreria-ruiz #ruizAiWorkspace .rai-build-conversation-heading small{color:#73817b;font-size:8px}body.catalog-libreria-ruiz #ruizAiWorkspace .rai-build-chat-log{display:flex;flex-direction:column;gap:6px;max-height:145px;overflow:auto;margin-bottom:7px}body.catalog-libreria-ruiz #ruizAiWorkspace .rai-build-chat-bubble{align-self:flex-start;max-width:95%;padding:7px 9px;border:1px solid #d2e8df;border-radius:12px 12px 12px 4px;background:#fff;color:#425b60;font-size:10px;line-height:1.4;white-space:pre-wrap}body.catalog-libreria-ruiz #ruizAiWorkspace .rai-build-chat-bubble.user{align-self:flex-end;border-color:#efd8ca;border-radius:12px 12px 4px 12px;background:#fff1e8;color:#714f47}body.catalog-libreria-ruiz #ruizAiWorkspace .rai-build-chat-input{display:flex;gap:6px}body.catalog-libreria-ruiz #ruizAiWorkspace .rai-build-chat-input input{min-width:0;flex:1;height:36px;padding:7px 9px;border:1px solid #e4d7ca;border-radius:10px;background:#fff;font:inherit;font-size:10px}body.catalog-libreria-ruiz #ruizAiWorkspace .rai-build-chat-input button{min-height:36px;padding:6px 9px;border:1px solid #d7e5dd;border-radius:10px;background:#fff;color:#46736c;font-size:9px;font-weight:850}body.catalog-libreria-ruiz #ruizAiWorkspace .rai-build-chat-input #raiBuildAsk{border:0;background:linear-gradient(120deg,#e78f74,#4eafa1);color:#fff}body.catalog-libreria-ruiz #ruizAiWorkspace .rai-build-chat-quick{display:flex;gap:5px;margin-top:6px;overflow-x:auto;scrollbar-width:none}body.catalog-libreria-ruiz #ruizAiWorkspace .rai-build-chat-quick button{flex:0 0 auto;min-height:28px;padding:4px 8px;border:1px solid #e6d6c7;border-radius:999px;background:#fffaf5;color:#805f4d;font-size:8px;font-weight:800}@media(max-width:650px){body.catalog-libreria-ruiz #ruizAiWorkspace .rai-build-conversation{padding:8px;margin-top:7px}body.catalog-libreria-ruiz #ruizAiWorkspace .rai-build-chat-log{max-height:115px}body.catalog-libreria-ruiz #ruizAiWorkspace .rai-build-chat-input input{font-size:10px}}
 </style>
+<style>
+/* Abrir Alma como vendedora: primero conversación, planner debajo, y ocultar preview vacío. */
+body.catalog-libreria-ruiz #ruizAiWorkspace .rai-pane[data-rai-pane="alma"]>.rai-box{display:flex;flex-direction:column}
+body.catalog-libreria-ruiz #ruizAiWorkspace .rai-pane[data-rai-pane="alma"] .rai-chat-top{order:1}
+body.catalog-libreria-ruiz #ruizAiWorkspace .rai-pane[data-rai-pane="alma"] #raiLog{order:2}
+body.catalog-libreria-ruiz #ruizAiWorkspace .rai-pane[data-rai-pane="alma"] #raiQuickReplies{order:3}
+body.catalog-libreria-ruiz #ruizAiWorkspace .rai-pane[data-rai-pane="alma"] .rai-prompt{order:4}
+body.catalog-libreria-ruiz #ruizAiWorkspace .rai-pane[data-rai-pane="alma"] .rai-tools{order:5}
+body.catalog-libreria-ruiz #ruizAiWorkspace .rai-pane[data-rai-pane="alma"] #raiPreview[hidden]{display:none!important}
+body.catalog-libreria-ruiz #ruizAiWorkspace .rai-pane[data-rai-pane="alma"] #raiStatus{order:6}
+body.catalog-libreria-ruiz #ruizAiWorkspace .rai-pane[data-rai-pane="alma"] #raiVoiceStatus{order:7}
+body.catalog-libreria-ruiz #ruizAiWorkspace .rai-pane[data-rai-pane="alma"] #raiResults{order:8}
+body.catalog-libreria-ruiz #ruizAiWorkspace .rai-pane[data-rai-pane="alma"] .rai-disclaimer{order:9}
+body.catalog-libreria-ruiz #ruizAiWorkspace .rai-pane[data-rai-pane="alma"] .rai-chat-dock{order:10}
+body.catalog-libreria-ruiz #ruizAiWorkspace .rai-pane[data-rai-pane="alma"] .rai-visual-start{order:11}
+body.catalog-libreria-ruiz #ruizAiWorkspace .rai-pane[data-rai-pane="alma"] .rai-budget-shortcut{order:12}
+body.catalog-libreria-ruiz #ruizAiWorkspace .rai-pane[data-rai-pane="alma"] .rai-build-table{order:13}
+</style>
 </head>
 <body class="notranslate catalog-{{ catalogo.slug }}{% if catalogo.slug == 'vivero-los-colibries' %} vivero-accordion{% endif %}{% if catalogo.slug == 'limpieza-abigail' %} has-abigail{% elif catalogo.slug == 'libreria-ruiz' %} has-ruiz{% elif catalogo.slug == 'renas-beauty' %} has-renata{% endif %}">
 {% macro cat_visual(cat, size='nav') -%}
