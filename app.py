@@ -2630,6 +2630,79 @@ def admin_precios_masivos():
     session['ruiz_price_batch_done']={'count':len(rows),'sync_ok':bool(sync_ok)}
     return redirect(url_for('admin_precios_masivos',done=1),code=303)
 
+_RUIZ_PUBLIC_88_CODES=frozenset(('BIC-ULTRAFINA-AZUL', 'BIC-4COLORS-BLISTER-2026', 'BIC-CRISTAL-AZ-2026', 'BIC-TR-NE-2026', 'BIC-TR-RO-2026', 'BIC-AZ-2026', 'BIC-NEG-2026', 'BIC-RO-2026', 'BIC-ULTRAFINA-NEGRA-2026', 'BIC-ULTRAFINA-ROJA-2026', 'BIC-3PLUS1-HB-2026', 'BIC-GELOCITY-ILLUSION-AZUL-2026', 'BIC-GELOCITY-ILLUSION-AZUL-ENTERO-2026', 'BIC-GELOCITY-ILLUSION-VERDE-2026', 'FABER-TRILUX-032M-COLORES-2026', 'KEYROAD-ADV-GEL-07-COLORES-2026', 'PAPERMATE-KM-NEG-2026', 'PAPERMATE-INKJOY-100-CAP-NEG-2026', 'PAPERMATE-KM-AZ-2026', 'FILGO-BORRAX-UNICORNIO-2026', 'FILGO-GEL-POP-NEGRO-07-2026', 'FILGO-BORRAX-SE-COLORES-2026', 'PELIKAN-LOCORRIJO-AZUL-2026', 'PIZZINI-BORRAMIO-PASTEL-2026', 'INTRA-GEL-FLUO-08-2026', 'BIC-OPACO-1MM-AZ-2026', 'BIC-OPACO-1MM-NE-2026', 'BIC-OPACO-1MM-RO-2026', 'BIC-OPACO-1MM-VE-2026', '7790900046149', 'BOLZIP-DC-1820-X8-2026', 'BORRADOR-PIZARRA-FIELTRO-2026', 'CAR-A4-40F-1070CP-2026', 'FOLIO-PLASTICO-A4-UNIDAD-2026', 'FOLIO-PLASTICO-OFICIO-UNIDAD-2026', 'CINTA-AUCA-48X50-2026', 'COR-BIC-CINTA-2026', 'COR-FILGO-CINTA-2026', 'COR-IBI-CINTA-2026', 'ENC-BIC-MAXI-2026', 'ENC-BIC-MINI-2026', 'GLISTER-SPRAY-MENTA-14ML-2026', 'MAPED-COLORPEPS-AQUA-X12-2026', 'MAPED-COLORPEPS-STRONG-X12-2026', 'FILGO-PINTO-COLORES-X12-2026', 'NOTA-EZCO-FLUO-2026', 'NOTA-EZCO-BANDERITA-2026', 'NOTA-KATANIA-MULTI-2026', 'NOTA-LEEP-PASTEL-400-2026', 'NOTA-LEEP-50X50-250-2026', 'SEN-PIZZINI-5X25-12X45-2026', 'FABER-FIESTA-45-COLORES-2026', 'MAR-OLAMI-FIBRA-DOBLE-PUNTA-X12-2026', 'MAR-OLAMI-MPE480-NEG-2026', 'TRABI-450-PLUS-AZUL-2026', 'MAR-IBI-570104-2026', 'SANDISK-CRUZER-BLADE-16GB-2026', 'PINCHE-SIFAP-NARANJA-2026', 'PINCHE-SIFAP-ROSA-2026', 'PINCHE-SIFAP-VERDE-2026', 'BLOC-AVON-A4-80-LISO-2026', 'PAPEL-GLACE-LUMA-FLUO-5H-2026', 'PAPEL-GLACE-LUMA-LUSTRE-10H-2026', 'PAPEL-GLACE-LUMA-METALIZADO-10H-2026', 'PAP-MATELINA-300G-2026', 'PAPERG260A4-20', 'UNIPOX-25ML-2026', 'GOTITA-2ML-2026', 'PILAS-DURACELL-AA-2-2026', 'PILAS-DURACELL-AAA-2-2026', 'MAPED-GEOMETRIA-3-2026', 'REG-ESC-2026', 'RES-BIC-NAR-2026', 'RES-BIC-ROS-2026', 'RES-BIC-VER-2026', 'RES-INTRA-AM-2026', 'RESAL-2026', 'RES-FILGO-RO-2026', 'RES-INTRA-VE-2026', 'RES-OLAMI-AM-2026', 'RES-PELIKAN-AMA-2026', 'RES-PELIKAN-NAR-2026', 'QIWI-PANDA-RESALTADOR-SELLO-2026', 'KEYROAD-2EN1-COLORES-2026', 'KR-973388-2026', 'KEYROAD-PUMPY-2026', 'KEYROAD-SACAPUNTAS-GATITO-2026', 'MAPED-IGLOO-1H-AZ-2026'))
+_RUIZ_PUBLIC_88_CHANGE="aumento-fijo-150-publicos-20261215"
+_RUIZ_PUBLIC_88_TEMPLATE='<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Aumento fijo · Librería Ruíz</title><style>body{font:15px system-ui;background:#f3f6fb;color:#263244;margin:0}.wrap{max-width:960px;margin:24px auto;padding:0 14px}.card{background:white;border-radius:18px;padding:22px;box-shadow:0 3px 16px #22334412}h1{font-size:23px;margin:0 0 10px}.note{padding:12px 14px;background:#edf8f3;border-radius:12px;line-height:1.5}.table{margin:15px 0;max-height:55vh;overflow:auto;border:1px solid #e3e8ee;border-radius:10px}table{border-collapse:collapse;width:100%;min-width:600px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid #e8edf1}th{position:sticky;top:0;background:#f4f8f7}.num{text-align:right;white-space:nowrap}.new{font-weight:800;color:#147a55}.btn{border:0;background:#13846b;color:white;padding:12px 18px;border-radius:10px;font-weight:800;font-size:15px;cursor:pointer}.back{display:inline-block;margin-bottom:14px;text-decoration:none;color:#126c62;font-weight:700}.error{color:#9f1239;background:#fff1f2;padding:12px;border-radius:10px}.ok{color:#14532d;background:#e7f8ed;padding:12px;border-radius:10px}.confirm{display:flex;gap:10px;margin:16px 0;align-items:flex-start}input[type=text]{padding:10px;border:1px solid #bbc6d0;border-radius:9px;font-size:16px;width:min(100%,280px)}</style></head><body><main class="wrap"><a class="back" href="/admin/">← Volver al panel</a><section class="card"><h1>Aumento fijo de precios · Librería Ruíz</h1>\n{% if error %}<p class="error"><b>No se aplicó:</b> {{ error }}</p>{% endif %}{% if success %}<p class="ok"><b>Aumento aplicado:</b> se actualizaron {{ count }} productos, $150 exactos por producto. Respaldo previo creado. {% if sync_ok %}La copia persistente quedó sincronizada.{% else %}<b>La sincronización en nube no quedó confirmada;</b> los valores locales están guardados y el respaldo existe. No repitas el cambio.{% endif %}</p><a class="btn" href="https://catalogo-app-zm3w.onrender.com/c/libreria-ruiz">Ver catálogo público</a>{% else %}<p class="note">Alcance confirmado: sumar <b>ARS 150</b> a cada uno de los <b>88 productos publicados</b>. Los otros 17 productos activos ocultos y todos los demás catálogos quedan fuera. No cambia stock, fotos ni otros datos. Se generará un respaldo y se validará el listado completo antes de guardar.</p><p>La vista previa muestra {{ rows|length }} productos.</p><div class="table"><table><thead><tr><th>Código</th><th>Producto</th><th class="num">Actual</th><th class="num">Nuevo</th></tr></thead><tbody>{% for r in rows %}<tr><td>{{ r.code }}</td><td>{{ r.name }}</td><td class="num">ARS {{ r.old }}</td><td class="num new">ARS {{ r.new }}</td></tr>{% endfor %}</tbody></table></div><form method="post"><input type="hidden" name="plan_token" value="{{ token }}"><label class="confirm"><input type="checkbox" name="confirm_reviewed" value="yes" required><span>Confirmo aplicar solo el aumento fijo de ARS 150 a estos 88 productos públicos.</span></label><label>Escribí <b>APLICAR 150</b> para confirmar:<br><input type="text" name="confirm_phrase" required pattern="APLICAR 150" autocomplete="off"></label><p><button class="btn" type="submit">Aplicar aumento a 88 productos</button></p></form>{% endif %}</section></main></body></html>'
+
+@app.route('/admin/precios-publicos-150',methods=['GET','POST'])
+@login_required
+def admin_precios_publicos_150():
+    done=session.get('ruiz_public88_150_done')
+    if request.method=='GET':
+        if done:
+            return render_template_string(_RUIZ_PUBLIC_88_TEMPLATE,success=True,count=done['count'],sync_ok=done['sync_ok'])
+        with get_db() as db:
+            marker=db.execute('SELECT 1 FROM cambios WHERE tipo=? AND catalogo_slug=? LIMIT 1',(_RUIZ_PUBLIC_88_CHANGE,'libreria-ruiz')).fetchone()
+            all_rows=db.execute("SELECT id,codigo,nombre,precio FROM productos WHERE catalogo_slug='libreria-ruiz' AND activo=1 ORDER BY codigo").fetchall()
+        if marker:
+            return render_template_string(_RUIZ_PUBLIC_88_TEMPLATE,error='Este lote ya figura aplicado; para evitar duplicarlo se bloqueó una segunda ejecución.',success=False,rows=[],token=''),409
+        selected=[r for r in all_rows if str(r['codigo']) in _RUIZ_PUBLIC_88_CODES]
+        if len(selected)!=88 or {str(r['codigo']) for r in selected}!=_RUIZ_PUBLIC_88_CODES:
+            return render_template_string(_RUIZ_PUBLIC_88_TEMPLATE,error='La lista de productos activos no coincide exactamente con las 88 fichas públicas verificadas; no se cambiará ningún precio.',success=False,rows=[],token=''),409
+        rows=[]
+        for r in selected:
+            try: old=Decimal(str(r['precio']))
+            except (InvalidOperation,TypeError,ValueError): old=Decimal('NaN')
+            if not old.is_finite() or old<=0:
+                return render_template_string(_RUIZ_PUBLIC_88_TEMPLATE,error='Hay un precio base inválido; no se cambiará ningún precio.',success=False,rows=[],token=''),409
+            rows.append({'id':int(r['id']),'code':str(r['codigo']),'name':str(r['nombre']),'original':old,'proposed':old+Decimal('150')})
+        fingerprint=hashlib.sha256('\n'.join(f"{r['id']}|{r['code']}|{r['original'].normalize()}" for r in rows).encode()).hexdigest()
+        token=uuid.uuid4().hex
+        session['ruiz_public88_150_plan']={'token':token,'fingerprint':fingerprint,'count':88}
+        display=[{'code':r['code'],'name':r['name'],'old':_ruiz_money(r['original']),'new':_ruiz_money(r['proposed'])} for r in rows]
+        return render_template_string(_RUIZ_PUBLIC_88_TEMPLATE,success=False,rows=display,token=token)
+    plan=session.get('ruiz_public88_150_plan') or {}
+    if (not request.form.get('plan_token') or not hmac.compare_digest(request.form.get('plan_token',''),str(plan.get('token',''))) or request.form.get('confirm_reviewed')!='yes' or request.form.get('confirm_phrase')!='APLICAR 150'):
+        session.pop('ruiz_public88_150_plan',None)
+        return render_template_string(_RUIZ_PUBLIC_88_TEMPLATE,error='La confirmación no coincide o venció; no se cambió ningún precio.',success=False,rows=[],token=''),400
+    backup_path=backup_db('antes-aumento-150-88-publicos-libreria-ruiz')
+    if not backup_path or not os.path.exists(backup_path):
+        session.pop('ruiz_public88_150_plan',None)
+        return render_template_string(_RUIZ_PUBLIC_88_TEMPLATE,error='No se pudo crear el respaldo previo; no se aplicó el cambio.',success=False,rows=[],token=''),500
+    db=get_db()
+    try:
+        db.execute('BEGIN IMMEDIATE')
+        if db.execute('SELECT 1 FROM cambios WHERE tipo=? AND catalogo_slug=? LIMIT 1',(_RUIZ_PUBLIC_88_CHANGE,'libreria-ruiz')).fetchone():
+            db.rollback();session.pop('ruiz_public88_150_plan',None)
+            return render_template_string(_RUIZ_PUBLIC_88_TEMPLATE,error='Este lote ya fue aplicado; no se duplicó.',success=False,rows=[],token=''),409
+        current=db.execute("SELECT id,codigo,nombre,precio FROM productos WHERE catalogo_slug='libreria-ruiz' AND activo=1 ORDER BY codigo").fetchall()
+        selected=[r for r in current if str(r['codigo']) in _RUIZ_PUBLIC_88_CODES]
+        if len(selected)!=88 or {str(r['codigo']) for r in selected}!=_RUIZ_PUBLIC_88_CODES:
+            db.rollback();session.pop('ruiz_public88_150_plan',None)
+            return render_template_string(_RUIZ_PUBLIC_88_TEMPLATE,error='El listado cambió desde la vista previa; se revirtió el lote completo.',success=False,rows=[],token=''),409
+        nowfp=hashlib.sha256('\n'.join(f"{int(r['id'])}|{r['codigo']}|{Decimal(str(r['precio'])).normalize()}" for r in selected).encode()).hexdigest()
+        if not hmac.compare_digest(nowfp,str(plan.get('fingerprint',''))):
+            db.rollback();session.pop('ruiz_public88_150_plan',None)
+            return render_template_string(_RUIZ_PUBLIC_88_TEMPLATE,error='Los precios o productos cambiaron desde la vista previa; se revirtió todo el lote.',success=False,rows=[],token=''),409
+        for r in selected:
+            old=Decimal(str(r['precio']));new=old+Decimal('150')
+            cur=db.execute("UPDATE productos SET precio=? WHERE id=? AND codigo=? AND catalogo_slug='libreria-ruiz' AND activo=1 AND precio=?",(float(new),int(r['id']),str(r['codigo']),float(old)))
+            if cur.rowcount!=1:
+                db.rollback();session.pop('ruiz_public88_150_plan',None)
+                return render_template_string(_RUIZ_PUBLIC_88_TEMPLATE,error='Falló la validación de una ficha; se revirtió el lote completo.',success=False,rows=[],token=''),409
+        db.execute('INSERT INTO cambios(tipo,catalogo_slug,detalle) VALUES(?,?,?)',(_RUIZ_PUBLIC_88_CHANGE,'libreria-ruiz','Aumento fijo de ARS 150 a exactamente 88 códigos públicos; restantes registros activos excluidos.'))
+        db.commit()
+    except Exception:
+        db.rollback();app.logger.exception('Falló lote fijo de ARS 150 en 88 productos públicos')
+        session.pop('ruiz_public88_150_plan',None)
+        return render_template_string(_RUIZ_PUBLIC_88_TEMPLATE,error='Hubo un error; la transacción fue revertida y no se aplicó el lote.',success=False,rows=[],token=''),500
+    finally: db.close()
+    session.pop('ruiz_public88_150_plan',None)
+    sync_ok=cloud_sync()
+    session['ruiz_public88_150_done']={'count':88,'sync_ok':bool(sync_ok)}
+    if not sync_ok: app.logger.error('Aumento 150 aplicado localmente a 88 fichas; sincronización cloud no confirmada; respaldo previo existe')
+    return redirect(url_for('admin_precios_publicos_150'),code=303)
+
 @app.route('/admin/catalogo/seleccionar',methods=['POST'])
 @login_required
 def seleccionar_catalogo():
