@@ -738,6 +738,7 @@ ALMA_CATALOG_READONLY_KEY_ENV="ALMA_CATALOG_READONLY_KEY"
 # Alma chat público: búsqueda estrictamente de solo lectura en el catálogo vigente.
 # No persiste conversaciones ni expone costo, proveedor, clientes o datos internos.
 import re as _alma_re
+re=_alma_re
 import unicodedata as _alma_unicodedata
 _ALMA_CHAT_ALIASES={
  'lapicera':'birome','lapiceras':'birome','lapicero':'birome','lapiceros':'birome','boligrafo':'birome','boligrafos':'birome','biromes':'birome','folios':'folio','carpetas':'carpeta',
