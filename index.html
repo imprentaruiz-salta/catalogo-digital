@@ -458,6 +458,25 @@ body.catalog-libreria-ruiz .ruiz-social-icon{display:grid;place-items:center;wid
 body.catalog-libreria-ruiz .ruiz-social-icon svg{display:block;width:15px;height:15px}
 body.catalog-libreria-ruiz .ruiz-social-instagram .ruiz-social-icon{background:linear-gradient(135deg,#f9ce34 0%,#ee2a7b 52%,#6228d7 100%)}
 @media(max-width:480px){body.catalog-libreria-ruiz .ruiz-social-follow{gap:6px;padding:6px 8px;margin-bottom:7px;flex-wrap:wrap}body.catalog-libreria-ruiz .ruiz-social-label{font-size:10px}body.catalog-libreria-ruiz .ruiz-social-pill{font-size:10px;padding-right:8px}}
+
+.ruiz-comments{max-width:900px;margin:24px auto 120px;padding:clamp(16px,3vw,24px);border:1px solid #d9e8f2;border-radius:22px;background:linear-gradient(145deg,#fff,#f4f9ff);box-shadow:0 7px 25px #173c5b0c;color:#23445e}
+.ruiz-comments h2{margin:0 0 5px;font-size:clamp(20px,4vw,27px);color:#164e7a}
+.ruiz-comments-intro{margin:0 0 15px;color:#64748b;font-size:14px;line-height:1.5}
+.ruiz-comments-form{display:grid;gap:9px;padding:14px;border:1px solid #dfebf2;border-radius:16px;background:#fff}
+.ruiz-comments-form input,.ruiz-comments-form textarea{width:100%;min-height:46px;padding:11px 12px;border:1px solid #cddce7;border-radius:11px;background:#fbfdff;font:inherit;color:#17344b}
+.ruiz-comments-form textarea{min-height:94px;resize:vertical}
+.ruiz-comments-form button{min-height:48px;padding:10px 16px;border:0;border-radius:12px;background:linear-gradient(120deg,#2563eb,#168b9a);color:white;font:800 15px system-ui;cursor:pointer}
+.ruiz-comments-status{min-height:20px;margin:0;color:#52677a;font-size:13px;line-height:1.45}
+.ruiz-comments-list{display:grid;gap:10px;margin-top:15px}
+.ruiz-comment{padding:13px 14px;border:1px solid #e2eaf1;border-radius:14px;background:white;overflow-wrap:anywhere}
+.ruiz-comment-head{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:6px}
+.ruiz-comment-head strong{color:#164e7a;font-size:14px}.ruiz-comment-head time{color:#8290a0;font-size:11px}
+.ruiz-comment p{margin:0;color:#334155;font-size:14px;line-height:1.5;white-space:pre-wrap}
+.ruiz-comment-request{display:inline-flex;align-items:center;min-height:40px;margin-top:9px;padding:8px 12px;border-radius:10px;background:#e9f7ef;color:#17643d;text-decoration:none;font-size:12px;font-weight:800}
+.ruiz-comments-empty{padding:14px;text-align:center;color:#64748b;background:#f8fafc;border-radius:12px;font-size:13px}
+.ruiz-comments-note{font-size:11px!important;color:#7a8694!important;margin-top:9px!important}
+.ruiz-comments-form button:disabled{opacity:.6}
+@media(max-width:520px){.ruiz-comments{margin-left:12px;margin-right:12px;border-radius:18px}.ruiz-comment-head{align-items:flex-start}}
 </style>
 <style id="vivero-cover-styles">
 body.vivero-accordion .vivero-hero-cover{position:relative;isolation:isolate;display:flex;align-items:center;min-height:clamp(320px,33vw,430px);margin:14px auto 12px;width:calc(100% - 24px);max-width:1320px;overflow:hidden;border-radius:24px;background:#2f6f55;box-shadow:0 14px 34px rgba(31,70,47,.16)}
@@ -1597,7 +1616,31 @@ body.catalog-libreria-ruiz .ruiz-email-honey{position:absolute;left:-10000px;wid
  <div style="display:flex;gap:8px;max-width:520px;margin:12px auto 0"><input id="suggestProduct" class="nombre-input" style="margin:0" placeholder="{% if catalogo.slug == 'vivero-los-colibries' %}Ej: lavanda, jazmín o romero{% else %}Ej: cinta adhesiva ancha{% endif %}"></div>
  <div style="display:flex;gap:8px;max-width:520px;margin:8px auto 0"><input id="suggestQty" type="number" min="1" value="1" class="nombre-input" style="margin:0;max-width:100px" title="Cantidad"><input id="suggestName" class="nombre-input" style="margin:0" placeholder="Tu nombre (opcional)"></div><input id="suggestComment" class="nombre-input" style="max-width:520px;margin:8px auto 0" placeholder="{% if catalogo.slug == 'vivero-los-colibries' %}Tamaño, variedad o detalle (opcional){% else %}Tamaño, marca o detalle (opcional){% endif %}">{% if catalogo.slug == 'vivero-los-colibries' %}<div class="suggestion-actions"><button class="suggestion-wa" type="button" onclick="enviarSugerencia('whatsapp')">💬 WhatsApp</button><button class="suggestion-email" type="button" onclick="enviarSugerencia('email')">✉️ Email</button></div>{% else %}<button class="add-btn" style="border-radius:50%;flex:none;margin-top:10px" onclick="enviarSugerencia()">➤</button>{% endif %}<div id="suggestMsg" style="font-size:12px;color:#9a6700;margin-top:6px"></div>
  </div>
-{% if catalogo.slug == 'libreria-ruiz' %}<div class="ruiz-final-note" aria-label="Cierre del catálogo"><strong>💙 Gracias por visitar Librería Ruíz</strong><span>Comprá fácil, rápido y directo por WhatsApp.</span></div>{% endif %}
+{% if catalogo.slug == 'libreria-ruiz' %}<section id="ruizComments" class="ruiz-comments" aria-labelledby="ruizCommentsTitle" data-zid="public-comments">
+ <h2 id="ruizCommentsTitle">💬 Dejá tu comentario</h2>
+ <p class="ruiz-comments-intro">Contanos qué te pareció o qué producto estás buscando. Alma revisa cada mensaje antes de publicarlo; solo aparecen comentarios amables y respetuosos.</p>
+ <form id="ruizCommentForm" class="ruiz-comments-form">
+  <input id="ruizCommentName" name="nombre" maxlength="40" autocomplete="name" placeholder="Tu nombre (opcional)">
+  <textarea id="ruizCommentText" name="comentario" maxlength="500" required placeholder="Escribí tu comentario o qué producto necesitás…"></textarea>
+  <input id="ruizCommentWebsite" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" placeholder="Dejá este campo vacío" style="position:absolute;left:-10000px;width:1px;height:1px">
+  <button id="ruizCommentSubmit" type="submit">Enviar a Alma para revisar</button>
+  <p id="ruizCommentStatus" class="ruiz-comments-status" role="status" aria-live="polite"></p>
+ </form>
+ <div id="ruizCommentsList" class="ruiz-comments-list" aria-live="polite"><div class="ruiz-comments-empty">Cargando comentarios aprobados…</div></div>
+ <p class="ruiz-comments-note">No pongas datos personales. Si preguntás por un producto, Alma lo puede aprobar si está escrito con respeto; después podés avisarle a Librería Ruíz por WhatsApp.</p>
+</section>
+<script>
+(function(){
+ var form=document.getElementById('ruizCommentForm'),list=document.getElementById('ruizCommentsList'),status=document.getElementById('ruizCommentStatus'),button=document.getElementById('ruizCommentSubmit');if(!form||!list)return;
+ var number='5493872101274';
+ function text(tag,cls,value){var el=document.createElement(tag);if(cls)el.className=cls;if(value!==undefined)el.textContent=value;return el}
+ function render(items){list.replaceChildren();if(!items||!items.length){list.appendChild(text('div','ruiz-comments-empty','Todavía no hay comentarios aprobados. ¡Podés dejar el primero!'));return}
+  items.forEach(function(item){var card=text('article','ruiz-comment');var head=text('div','ruiz-comment-head');head.append(text('strong','',item.nombre||'Anónimo'));var tm=text('time','',item.creado||'');head.appendChild(tm);card.append(head,text('p','',item.comentario||''));if(item.es_pedido&&item.producto){var msg='Hola, vi el comentario en el catálogo de Librería Ruíz y quería consultar por: '+item.producto+'. ¿Me confirmás si lo tienen?';var a=text('a','ruiz-comment-request','💬 Avisar por WhatsApp');a.href='https://wa.me/'+number+'?text='+encodeURIComponent(msg);a.target='_blank';a.rel='noopener noreferrer';card.appendChild(a)}list.appendChild(card)})}
+ function load(){fetch('/api/libreria/comentarios',{cache:'no-store'}).then(function(r){if(!r.ok)throw Error();return r.json()}).then(function(d){render(d.comentarios||[])}).catch(function(){list.replaceChildren(text('div','ruiz-comments-empty','No se pudieron cargar los comentarios. Probá recargar la página.'))})}
+ form.addEventListener('submit',function(e){e.preventDefault();var comentario=document.getElementById('ruizCommentText').value.trim(),nombre=document.getElementById('ruizCommentName').value.trim(),website=document.getElementById('ruizCommentWebsite').value;if(!comentario){status.textContent='Escribí tu comentario.';return}button.disabled=true;button.textContent='Alma lo está revisando…';status.textContent='';fetch('/api/libreria/comentarios',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nombre:nombre,comentario:comentario,website:website})}).then(function(r){return r.json().then(function(d){if(!r.ok)throw Error(d.error||'No se pudo enviar el comentario.');return d})}).then(function(d){status.textContent=d.mensaje||'Listo.';if(d.aprobado){document.getElementById('ruizCommentText').value='';document.getElementById('ruizCommentName').value='';load()}else if(d.mensaje&&d.mensaje.indexOf('Alma no lo aprobó')>=0){document.getElementById('ruizCommentText').value=''}}).catch(function(err){status.textContent=err.message||'No se pudo revisar el comentario. No se publicó.'}).finally(function(){button.disabled=false;button.textContent='Enviar a Alma para revisar'})});load()
+})();
+</script>
+<div class="ruiz-final-note" aria-label="Cierre del catálogo"><strong>💙 Gracias por visitar Librería Ruíz</strong><span>Comprá fácil, rápido y directo por WhatsApp.</span></div>{% endif %}
 
 </main>
 
