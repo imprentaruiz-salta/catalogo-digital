@@ -12,7 +12,7 @@ function find(value){let raw=String(value||'').trim();if(!raw){status.textConten
  document.getElementById('productPrice').textContent=main;
  document.getElementById('productDescription').textContent=item.description||'';
  document.getElementById('productCode').textContent='Código interno: '+item.code;
- const photo=document.getElementById('productImage');if(item.image){photo.src=item.image;photo.hidden=false}else photo.hidden=true;
+ const photo=document.getElementById('productImage');if(item.image){photo.src=item.image;photo.hidden=false;result.classList.add('with-image')}else{photo.hidden=true;result.classList.remove('with-image')}
  const link=document.getElementById('openProduct');link.href='https://articulos-limpieza-abigail.onrender.com/?producto='+encodeURIComponent(item.code);
  result.hidden=false;status.textContent='Producto encontrado. Precio según el catálogo de Abigail.';result.scrollIntoView({behavior:'smooth',block:'nearest'});
 }
