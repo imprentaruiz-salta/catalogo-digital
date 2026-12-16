@@ -2222,6 +2222,36 @@ def api_libreria_comentarios():
     persisted=cloud_sync()
     return jsonify(ok=True,aprobado=True,persistido=bool(persisted),comentario={'id':int(row['id']),'nombre':row['nombre'],'comentario':row['comentario'],'es_pedido':bool(row['es_pedido']),'producto':row['producto'],'creado':row['creado']},mensaje=('Alma aprobó el comentario. Si querés avisarle a Carlos sobre el producto, tocá «Avisar por WhatsApp».' if is_request else 'Alma aprobó el comentario y ya aparece en el mural.')),201
 
+@app.route('/api/libreria/comentarios/<int:comment_id>',methods=['DELETE'])
+def api_libreria_comentario_eliminar(comment_id):
+    # A narrow cleanup endpoint for test submissions; deletion is explicit and authenticated.
+    if not session.get('admin'):
+        return jsonify(ok=False,error='No autorizado.'),401
+    with get_db() as db:
+        row=db.execute("SELECT id FROM libreria_comentarios WHERE id=? AND catalogo_slug='libreria-ruiz'",(comment_id,)).fetchone()
+        if not row:return jsonify(ok=False,error='Comentario no encontrado.'),404
+        db.execute('DELETE FROM libreria_comentarios WHERE id=?',(comment_id,));db.commit()
+    persisted=cloud_sync()
+    return jsonify(ok=True,persistido=bool(persisted))
+
+_RUIZ_COMMENT_ADMIN_TEMPLATE="""<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Comentarios · Librería Ruíz</title><style>body{font:16px system-ui;background:#f2f6fb;color:#18364e;margin:0;padding:20px}.wrap{max-width:900px;margin:auto}.card{background:#fff;border:1px solid #dae6ee;border-radius:16px;padding:18px;margin:12px 0}h1{color:#164e7a}.comment{border-top:1px solid #e5edf3;padding:12px 0}.comment p{white-space:pre-wrap}.meta{color:#66798a;font-size:12px}.delete{border:0;border-radius:9px;background:#a62d3b;color:#fff;font-weight:800;padding:10px 13px}</style><main class="wrap"><a href="/admin/">← Panel</a><h1>Comentarios públicos · Librería Ruíz</h1><p>Solo aparecen en el catálogo los comentarios aprobados por Alma. Podés retirar una publicación desde acá.</p>{% for c in comments %}<article class="card"><div class="meta">{{c.nombre}} · {{c.creado}} · {{'Aprobado' if c.estado=='aprobado' else c.estado}}</div><p>{{c.comentario}}</p>{% if c.es_pedido %}<div class="meta">Consulta de producto: {{c.producto}}</div>{% endif %}<form method="post" onsubmit="return confirm('¿Retirar este comentario del mural público?')"><input type="hidden" name="id" value="{{c.id}}"><button class="delete" type="submit">Retirar del mural</button></form></article>{% else %}<p>No hay comentarios.</p>{% endfor %}</main></html>"""
+@app.route('/admin/comentarios',methods=['GET','POST'])
+@login_required
+def admin_libreria_comentarios():
+    if request.method=='POST':
+        try: comment_id=int(request.form.get('id') or 0)
+        except (TypeError,ValueError): comment_id=0
+        with get_db() as db:
+            cur=db.execute("UPDATE libreria_comentarios SET estado='retirado' WHERE id=? AND catalogo_slug='libreria-ruiz'",(comment_id,))
+            db.commit()
+        if cur.rowcount:
+            cloud_sync()
+            log_change('comentario-retirado','libreria-ruiz',str(comment_id))
+        return redirect(url_for('admin_libreria_comentarios'))
+    with get_db() as db:
+        rows=[dict(r) for r in db.execute("SELECT id,nombre,comentario,es_pedido,producto,estado,creado FROM libreria_comentarios WHERE catalogo_slug='libreria-ruiz' ORDER BY creado DESC,id DESC LIMIT 300").fetchall()]
+    return render_template_string(_RUIZ_COMMENT_ADMIN_TEMPLATE,comments=rows)
+
 @app.route('/api/libreria/producto-faltante',methods=['POST'])
 def api_libreria_producto_faltante():
     """Anonymous demand counter for exact missing products, Librería Ruiz only."""
