@@ -1607,7 +1607,15 @@ def producto_por_qr(code):
             foto='/static/uploads/'+foto
     producto['foto_qr']=foto
     producto['precio_display']=format(int(round(float(producto.get('precio') or 0))),',').replace(',','.')
-    stock_count=max(0,int(producto.get('stock_actual') or 0)); producto['stock_display']=(f'{stock_count} disponible' if stock_count==1 else f'{stock_count} disponibles') if stock_count>0 else 'Consultá disponibilidad'
+    stock_count=max(0,int(producto.get('stock_actual') or 0))
+    # Product-specific public metadata so WhatsApp and other share crawlers show the exact item.
+    producto['share_url']=request.url_root.rstrip('/')+url_for('producto_por_qr',code=producto['codigo'])
+    producto['share_title']=str(producto.get('nombre') or 'Producto')+' | Librería Ruíz'
+    producto['share_description']=str(producto.get('desc_') or 'Consultá características con Librería Ruíz.').strip()
+    producto['share_description']=(producto['share_description']+' · Precio: ARS '+producto['precio_display']+' · '+(f"{stock_count} disponibles" if stock_count>0 else 'Disponibilidad a consultar.'))[:240]
+    share_photo=producto.get('foto_qr') or '/static/og_libreria_ruiz_preview_logo_lr_agrandado_20261126.jpg'
+    producto['share_image']=urllib.parse.urljoin(request.url_root,share_photo.lstrip('/') if share_photo.startswith('/') else share_photo)
+    producto['stock_display']=(f'{stock_count} disponible' if stock_count==1 else f'{stock_count} disponibles') if stock_count>0 else 'Consultá disponibilidad'
     producto['description_display']=producto.get('desc_') or 'Consultá características con Librería Ruiz.'
     # Color variants with shared/untracked stock remain consultation-only.
     product_label=price_label(producto)
@@ -1625,7 +1633,7 @@ def producto_por_qr(code):
     producto['barcode_value']='GELAZ' if producto['codigo']=='BIC-GELOCITY-ILLUSION-AZUL-ENTERO-2026' else producto['codigo']
     response=make_response(render_template('qr_producto.html',producto=producto))
     response.headers['Cache-Control']='no-store, no-cache, must-revalidate, max-age=0'
-    response.headers['X-Robots-Tag']='noindex, nofollow'
+    response.headers['X-Robots-Tag']='index, follow, max-image-preview:large'
     return response
 
 RUÍZ_MP_RATE_LIMIT={}
