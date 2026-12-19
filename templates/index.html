@@ -22,6 +22,7 @@ header{background:linear-gradient(135deg,var(--gd),var(--g));color:#fff;position
 .search-bar{padding:0 16px 12px}
 .search-bar input{width:100%;padding:10px 16px;border-radius:50px;border:none;font-size:14px;outline:none;box-shadow:0 2px 8px rgba(0,0,0,.15)}
 
+.admin-recent-link{padding:9px 12px;background:#f0f7f1;border-bottom:1px solid #d7e7d8}.admin-recent-link a{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;min-height:44px;padding:8px 12px;border-radius:12px;background:linear-gradient(135deg,#235a3a,#39834f);color:#fff;text-decoration:none;font-size:14px;font-weight:800}.admin-recent-link span{font-size:11px;font-weight:500;opacity:.9}
 /* CAT NAV */
 .cat-nav{background:#fff;border-bottom:2px solid var(--brd);overflow-x:auto;white-space:nowrap;padding:0 8px;scrollbar-width:none;position:sticky;top:108px;z-index:100}
 .cat-nav::-webkit-scrollbar{display:none}
@@ -140,6 +141,9 @@ header{background:linear-gradient(135deg,var(--gd),var(--g));color:#fff;position
     <input type="text" id="searchInput" placeholder="🔍 Buscar producto..." oninput="buscar(this.value)">
   </div>
 </header>
+{% if session.get('admin') and catalogo and catalogo.slug == 'libreria-ruiz' %}
+<div class="admin-recent-link"><a href="/admin/vistos-recientemente">👁 Ver mis vistos recientemente <span>Solo visible con tu sesión de administración</span></a></div>
+{% endif %}
 
 <!-- NAV CATEGORÍAS -->
 <nav class="cat-nav" id="catNav">
