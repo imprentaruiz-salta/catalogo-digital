@@ -1612,7 +1612,7 @@ def producto_por_qr(code):
     producto['share_url']=request.url_root.rstrip('/')+url_for('producto_por_qr',code=producto['codigo'])
     producto['share_title']=str(producto.get('nombre') or 'Producto')+' | Librería Ruíz'
     producto['share_description']=str(producto.get('desc_') or 'Consultá características con Librería Ruíz.').strip()
-    producto['share_description']=(producto['share_description']+' · Precio: ARS '+producto['precio_display']+' · '+(f"{stock_count} disponibles" if stock_count>0 else 'Disponibilidad a consultar.'))[:240]
+    producto['share_description']=(producto['share_description']+' · Precio: ARS '+producto['precio_display']+' · '+(f"{stock_count} disponibles" if stock_count>0 else 'Disponibilidad a consultar.')+' Abrí la ficha completa para consultar formas de pago y pagar si la compra online está habilitada.')[:280]
     share_photo=producto.get('foto_qr') or '/static/og_libreria_ruiz_preview_logo_lr_agrandado_20261126.jpg'
     producto['share_image']=urllib.parse.urljoin(request.url_root,share_photo.lstrip('/') if share_photo.startswith('/') else share_photo)
     producto['stock_display']=(f'{stock_count} disponible' if stock_count==1 else f'{stock_count} disponibles') if stock_count>0 else 'Consultá disponibilidad'
