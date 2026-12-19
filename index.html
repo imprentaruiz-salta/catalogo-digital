@@ -57,6 +57,10 @@ body.catalog-libreria-ruiz #ruizVoiceFab{position:fixed;left:12px;bottom:122px;z
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--txt);min-height:100vh}
 
+/* ADMIN ONLY: private recently viewed page */
+.ruiz-admin-recent-access{padding:8px 12px;background:#edf7ef;border-bottom:1px solid #d0e4d2;text-align:center}
+.ruiz-admin-recent-access a{display:inline-flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;min-height:44px;padding:8px 14px;border-radius:12px;background:linear-gradient(135deg,#235a3a,#39834f);color:#fff;text-decoration:none;font-size:14px;font-weight:800}
+.ruiz-admin-recent-access span{font-size:11px;font-weight:500;opacity:.9}
 /* HEADER */
 header{background:linear-gradient(135deg,var(--gd),var(--g));color:#fff;position:relative;z-index:200;box-shadow:0 2px 16px rgba(0,0,0,.2)}
 .hdr-top{display:flex;align-items:center;justify-content:space-between;padding:12px 16px}
@@ -1117,6 +1121,7 @@ body.catalog-libreria-ruiz #ruizAiWorkspace .rai-pane[data-rai-pane="alma"]>.rai
  <div class="search-status" id="searchStatus" aria-live="polite"></div>
 {% endif %}
 </header>
+{% if session.get('admin') and catalogo.slug == 'libreria-ruiz' %}<div class="ruiz-admin-recent-access"><a href="/admin/vistos-recientemente">👁 Ver mis vistos recientemente <span>Solo para tu sesión de administración</span></a></div>{% endif %}
 {% if catalogo.slug == 'libreria-ruiz' %}<div id="ruizOfflineNotice" class="ruiz-offline-notice" role="status" aria-live="polite" hidden></div>{% endif %}
 
 {% if catalogo.slug == 'libreria-ruiz' %}
@@ -3852,3 +3857,4 @@ function tellAlma(text){var log=document.getElementById('raiBuildChatLog'),panel
 
 </body>
 </html>
+
