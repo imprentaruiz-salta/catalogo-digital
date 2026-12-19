@@ -86,6 +86,7 @@ tr:hover td{background:#f9fffe}
 
 <div class="toolbar">
   <input class="search" type="text" placeholder="🔍 Buscar producto..." id="searchInput" oninput="filtrar(this.value)">
+  {% if catalogo and catalogo.slug == 'libreria-ruiz' %}<a class="btn-new" href="/admin/vistos-recientemente" style="background:linear-gradient(135deg,#235a3a,#d49b28)">👁 Vistos recientemente</a>{% endif %}
   <a class="btn-new" href="/admin/producto/nuevo">+ Agregar producto</a>
   {% if catalogo and catalogo.slug == 'libreria-ruiz' %}<a class="btn-edit" href="/admin/precios-masivos" style="background:#fff2cc;color:#805b00">🧾 Revisar aumento de precios</a>{% endif %}
   {% if catalogo and catalogo.slug == 'vivero-los-colibries' %}<a class="btn-new" href="/vivero/portada/subir">🎬 Subir video de portada</a>{% endif %}
