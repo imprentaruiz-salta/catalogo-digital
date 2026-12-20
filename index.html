@@ -3171,9 +3171,11 @@ body.catalog-libreria-ruiz .ruiz-payment-note{margin:0;color:#526677;text-align:
 
 {% if catalogo.slug == 'libreria-ruiz' %}
 <style>
+/* Botón compacto, sin extenderse sobre los demás accesos flotantes. */
+@media(min-width:600px){body.catalog-libreria-ruiz .float-cart{left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:auto!important;max-width:calc(100vw - 360px)!important;min-width:210px!important;padding:8px 15px!important;min-height:48px!important;font-size:13px!important}}
 /* En teléfonos el acceso a WhatsApp permanece aparte y no tapa la revisión del pedido. */
 @media(max-width:599px){
- body.catalog-libreria-ruiz .float-cart{right:76px!important;left:132px!important;min-width:0!important;padding:7px 8px!important;font-size:11px!important;white-space:normal!important;line-height:1.1!important;overflow:visible!important;text-align:center!important}
+ body.catalog-libreria-ruiz .float-cart{right:76px!important;left:165px!important;width:auto!important;max-width:210px!important;min-width:0!important;padding:7px 8px!important;font-size:11px!important;white-space:normal!important;line-height:1.15!important;overflow:visible!important;text-align:center!important}
  body.catalog-libreria-ruiz .float-whatsapp .wa-name-visible{display:none!important}
 }
 </style>
