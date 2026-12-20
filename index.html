@@ -3880,6 +3880,36 @@ function tellAlma(text){var log=document.getElementById('raiBuildChatLog'),panel
 })();
 </script>
 
+
+{% if catalogo.slug == 'libreria-ruiz' %}
+<style>
+/* Mobile framing: keep the real viewport width and keep controls clear of promos. */
+body.catalog-libreria-ruiz{width:100%;max-width:100%;margin:0}
+body.catalog-libreria-ruiz>main{width:100%;max-width:1100px;margin-left:auto;margin-right:auto;min-width:0}
+body.catalog-libreria-ruiz .hero,body.catalog-libreria-ruiz .hero-banner{max-width:100%}
+body.catalog-libreria-ruiz .hero-banner img{max-width:100%;margin:0 auto}
+body.catalog-libreria-ruiz #ruizMothersBanner{left:50%!important;right:auto!important;bottom:calc(150px + env(safe-area-inset-bottom,0px))!important;width:min(440px,calc(100vw - 32px))!important;max-width:calc(100vw - 32px)!important;max-height:calc(100dvh - 190px)!important;transform:translateX(-50%)!important;overflow:hidden!important}
+body.catalog-libreria-ruiz #ruizMothersBanner video{display:block;width:100%;height:auto;max-height:min(32dvh,250px)!important;object-fit:contain;object-position:center}
+body.catalog-libreria-ruiz #ruizMothersBanner img{width:100%;height:auto;max-height:min(42dvh,320px)!important;object-fit:contain;object-position:center}
+body.catalog-libreria-ruiz #ruizMothersBanner video[hidden],body.catalog-libreria-ruiz #ruizMothersBanner img[hidden]{display:none!important}
+@media(max-width:599px){
+ body.catalog-libreria-ruiz>main{padding-bottom:145px}
+ body.catalog-libreria-ruiz .ruiz-buy-steps{flex-wrap:wrap;gap:5px;white-space:normal}
+ body.catalog-libreria-ruiz #ruizMothersBanner{bottom:calc(150px + env(safe-area-inset-bottom,0px))!important;width:min(300px,calc(100vw - 32px))!important}
+ body.catalog-libreria-ruiz #ruizMothersBanner video{max-height:min(27dvh,190px)!important}
+ body.catalog-libreria-ruiz #ruizMothersBanner img{max-height:min(30dvh,210px)!important}
+ body.catalog-libreria-ruiz #ruizAiFab{left:max(10px,env(safe-area-inset-left,0px))!important;right:auto!important;bottom:calc(69px + env(safe-area-inset-bottom,0px))!important;min-height:46px!important;z-index:2147481000!important}
+ body.catalog-libreria-ruiz #ruizCommentsFab{left:max(10px,env(safe-area-inset-left,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));min-height:46px}
+ body.catalog-libreria-ruiz #ruizWhatsappOrderButton{position:fixed!important;right:max(10px,env(safe-area-inset-right,0px))!important;bottom:calc(10px + env(safe-area-inset-bottom,0px))!important;width:52px!important;height:52px!important;z-index:2147481000!important;visibility:visible!important;opacity:1!important}
+ body.catalog-libreria-ruiz .float-telegram.ruiz-telegram{position:fixed!important;right:max(12px,env(safe-area-inset-right,0px))!important;bottom:calc(72px + env(safe-area-inset-bottom,0px))!important;width:48px!important;height:48px!important;z-index:2147481000!important;visibility:visible!important;opacity:1!important}
+ body.catalog-libreria-ruiz #floatCart{left:165px!important;right:76px!important;bottom:calc(10px + env(safe-area-inset-bottom,0px))!important;min-height:48px!important;transform:none!important;max-width:none!important;min-width:0!important;z-index:2147480999!important}
+ body.catalog-libreria-ruiz .cart-overlay.open{z-index:2147482002!important}
+ body.catalog-libreria-ruiz .cart-modal.open{z-index:2147482003!important}
+}
+@media(max-width:360px){body.catalog-libreria-ruiz #ruizCommentsFab{max-width:140px;font-size:10px}body.catalog-libreria-ruiz #floatCart{left:151px!important;font-size:10px!important}}
+</style>
+{% endif %}
+
 </body>
 </html>
 
