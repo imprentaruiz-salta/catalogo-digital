@@ -1544,7 +1544,19 @@ def libreria_ruiz_catalogo_pdf():
                 path=os.path.join(UPLOAD_FOLDER,os.path.basename(raw))
                 if not os.path.isfile(path): return Paragraph('Foto no disponible',styles['RuizDetail'])
                 source=path
-            return PDFImage(source,width=21*mm,height=21*mm,kind='proportional',hAlign='CENTER')
+            with Image.open(source) as original:
+                preview=ImageOps.exif_transpose(original)
+                preview.thumbnail((300,300),Image.Resampling.LANCZOS)
+                if preview.mode not in ('RGB','L'):
+                    rgba=preview.convert('RGBA')
+                    background=Image.new('RGB',rgba.size,'white')
+                    background.paste(rgba,mask=rgba.getchannel('A'))
+                    preview=background
+                elif preview.mode!='RGB': preview=preview.convert('RGB')
+                optimized=io.BytesIO()
+                preview.save(optimized,format='JPEG',quality=72,optimize=True)
+                optimized.seek(0)
+            return PDFImage(optimized,width=21*mm,height=21*mm,kind='proportional',hAlign='CENTER')
         except Exception:
             return Paragraph('Foto no disponible',styles['RuizDetail'])
 
