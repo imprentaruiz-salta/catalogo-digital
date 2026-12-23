@@ -1468,7 +1468,7 @@ def libreria_ruiz_catalogo_pdf():
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
     from reportlab.lib.units import mm
-    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image as PDFImage, KeepTogether
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image as PDFImage, Flowable
     from reportlab.pdfbase.pdfmetrics import stringWidth
     from reportlab.graphics.barcode import qr
     from reportlab.graphics import renderPDF
@@ -1492,12 +1492,13 @@ def libreria_ruiz_catalogo_pdf():
     styles.add(ParagraphStyle(name='RuizPrice',parent=styles['BodyText'],fontName='Helvetica-Bold',fontSize=9,leading=11,textColor=colors.HexColor('#d46a11'),spaceBefore=3))
     styles.add(ParagraphStyle(name='RuizFoot',parent=styles['Normal'],fontName='Helvetica',fontSize=7,leading=9,textColor=colors.HexColor('#61758a'),alignment=TA_CENTER))
 
-    class CatalogQR:
-        def __init__(self, size=25*mm): self.size=size
-        def draw(self,canvas,x,y):
+    class CatalogQR(Flowable):
+        def __init__(self, size=25*mm):
+            super().__init__(); self.size=size; self.width=size; self.height=size
+        def draw(self):
             widget=qr.QrCodeWidget(catalog_url,barLevel='M')
             x0,y0,x1,y1=widget.getBounds()
-            canvas.saveState(); canvas.translate(x,y); canvas.scale(self.size/(x1-x0),self.size/(y1-y0)); renderPDF.draw(widget,canvas,0,0); canvas.restoreState()
+            self.canv.saveState(); self.canv.scale(self.size/(x1-x0),self.size/(y1-y0)); renderPDF.draw(widget,self.canv,0,0); self.canv.restoreState()
 
     def on_page(canvas,doc):
         canvas.saveState()
