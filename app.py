@@ -1496,8 +1496,11 @@ def libreria_ruiz_catalogo_pdf():
             super().__init__(); self.size=size; self.width=size; self.height=size
         def draw(self):
             widget=qr.QrCodeWidget(catalog_url,barLevel='M')
-            x0,y0,x1,y1=widget.getBounds()
-            self.canv.saveState(); self.canv.scale(self.size/(x1-x0),self.size/(y1-y0)); renderPDF.draw(widget,self.canv,0,0); self.canv.restoreState()
+            x0,y0,x1,y1=widget.getBounds(); side=x1-x0
+            drawing=Drawing(side,side)
+            drawing.add(widget)
+            drawing.renderScale=self.size/side
+            self.canv.saveState(); renderPDF.draw(drawing,self.canv,0,0); self.canv.restoreState()
 
     def on_page(canvas,doc):
         canvas.saveState()
