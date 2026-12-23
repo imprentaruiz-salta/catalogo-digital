@@ -1299,6 +1299,47 @@ body.catalog-libreria-ruiz .ruiz-email-honey{position:absolute;left:-10000px;wid
 {% endif %}
 
 <main>
+{% if catalogo.slug == 'libreria-ruiz' %}
+<style>
+.ruiz-video-preview{position:relative;max-width:900px;margin:12px auto 18px;border:1px solid #d6e5ef;border-radius:20px;background:linear-gradient(145deg,#f4faff,#fff9f5);box-shadow:0 8px 24px rgba(17,56,82,.10);overflow:hidden;color:#163b59}
+.ruiz-video-preview-link{display:block;color:inherit;text-decoration:none}
+.ruiz-video-preview-link:focus-visible{outline:4px solid #ff9a68;outline-offset:-4px;border-radius:20px}
+.ruiz-video-preview-head{padding:16px 18px 8px;text-align:left}
+.ruiz-video-preview-kicker{display:inline-block;color:#1385a7;font-size:10px;font-weight:900;letter-spacing:.1em;text-transform:uppercase}
+.ruiz-video-preview-head h2{margin:5px 0 4px;color:#123f62;font-size:20px;line-height:1.2}
+.ruiz-video-preview-head p{margin:0;color:#526a7d;font-size:13px;line-height:1.45}
+.ruiz-video-preview-media{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:10px;padding:8px 14px 12px}
+.ruiz-video-preview-stage{position:relative;display:flex;align-items:center;justify-content:center;min-height:190px;overflow:hidden;border-radius:15px;background:#102a43}
+.ruiz-video-preview-stage video{display:block;width:100%;height:100%;max-height:310px;min-height:190px;object-fit:cover}
+.ruiz-video-preview-stage img{display:block;width:100%;height:100%;max-height:310px;min-height:190px;object-fit:contain;background:#fff}
+.ruiz-video-preview-product{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-width:0;padding:12px;border-radius:15px;background:#fff;border:1px solid #e2edf4;text-align:center}
+.ruiz-video-preview-product img{width:100%;height:150px;object-fit:contain}
+.ruiz-video-preview-product strong{font-size:14px;line-height:1.35;color:#173f5b}
+.ruiz-video-preview-product span{font-size:12px;color:#596d7d;line-height:1.4}
+.ruiz-video-preview-cta{display:inline-flex;align-items:center;justify-content:center;gap:7px;margin:0 14px 14px;padding:11px 16px;border-radius:12px;background:#12628d;color:#fff;font-size:13px;font-weight:850;box-shadow:0 3px 10px #12628d24}
+.ruiz-video-preview-link:hover .ruiz-video-preview-cta{background:#0b527b}
+.ruiz-video-preview-sound{position:absolute;z-index:2;left:10px;bottom:10px;min-height:40px;padding:8px 12px;border:1px solid #ffffffcc;border-radius:999px;background:#102a43e8;color:#fff;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 2px 10px #0003}
+.ruiz-video-preview-sound:focus-visible{outline:3px solid #ffae84;outline-offset:2px}
+.ruiz-video-preview-fallback{display:none;align-items:center;justify-content:center;width:100%;height:100%;min-height:190px;background:#fff}
+.ruiz-video-preview-fallback img{max-width:100%;max-height:260px}
+@media(max-width:600px){.ruiz-video-preview{margin:10px 10px 16px;border-radius:16px}.ruiz-video-preview-head{padding:13px 13px 6px}.ruiz-video-preview-head h2{font-size:18px}.ruiz-video-preview-media{gap:7px;padding:7px 9px 10px;grid-template-columns:minmax(0,1fr) minmax(0,.86fr)}.ruiz-video-preview-stage,.ruiz-video-preview-stage video,.ruiz-video-preview-stage img{min-height:150px;max-height:220px}.ruiz-video-preview-product{padding:8px;gap:5px}.ruiz-video-preview-product img{height:105px}.ruiz-video-preview-product strong{font-size:12px}.ruiz-video-preview-product span{font-size:10px}.ruiz-video-preview-sound{left:7px;bottom:7px;min-height:36px;padding:7px 9px;font-size:11px}.ruiz-video-preview-cta{margin:0 9px 10px;font-size:12px}}
+@media(prefers-reduced-motion:reduce){.ruiz-video-preview video{animation:none}}
+</style>
+<section class="ruiz-video-preview" aria-labelledby="ruizVideoPreviewTitle">
+ <a class="ruiz-video-preview-link" href="/p/FABER-TRILUX-032M-COLORES-2026" aria-label="Abrir en el catálogo de Librería Ruíz la ficha de Birome Faber-Castell Trilux 032 M">
+  <div class="ruiz-video-preview-head"><span class="ruiz-video-preview-kicker">Librería Ruíz · Salta, Argentina</span><h2 id="ruizVideoPreviewTitle">Conocé el producto destacado</h2><p>Una presentación breve para mirar y elegir. Tocá para entrar a su ficha en el catálogo.</p></div>
+  <div class="ruiz-video-preview-media">
+   <div class="ruiz-video-preview-stage"><video id="ruizCatalogPresenterPreview" src="/static/presentadora-libreria-ruiz-welcome.mp4" autoplay muted loop playsinline preload="metadata" poster="/static/placa_libreria_ruiz_bienvenida_20261205.webp" aria-label="Presentadora de Librería Ruíz en una presentación breve"></video><div class="ruiz-video-preview-fallback" id="ruizCatalogPresenterFallback"><img src="/static/placa_libreria_ruiz_bienvenida_20261205.webp" alt="Librería Ruíz, Salta, Argentina"></div></div>
+   <div class="ruiz-video-preview-product"><img id="ruizFeaturedProductImage" src="/static/uploads/f31d664ab43e46918667f7f9b05c91ca.webp" alt="Birome Faber-Castell Trilux 032 M, colores variados" loading="lazy" decoding="async"><strong>Birome Faber-Castell Trilux 032 M</strong><span>Venta por unidad · varios colores. Consultá el tono y la disponibilidad.</span></div>
+  </div>
+  <span class="ruiz-video-preview-cta">Ver artículo en el catálogo <span aria-hidden="true">→</span></span>
+ </a>
+ <button class="ruiz-video-preview-sound" id="ruizCatalogPresenterSound" type="button" aria-pressed="true" aria-label="Activar sonido de la presentadora">🔇 Activar sonido</button>
+</section>
+<script>
+(function(){var video=document.getElementById('ruizCatalogPresenterPreview'),sound=document.getElementById('ruizCatalogPresenterSound'),fallback=document.getElementById('ruizCatalogPresenterFallback'),productImage=document.getElementById('ruizFeaturedProductImage');if(!video||!sound)return;video.muted=true;video.defaultMuted=true;var liveImage=document.querySelector('.product-card[data-code="FABER-TRILUX-032M-COLORES-2026"] .prod-img img');if(liveImage&&liveImage.getAttribute('src'))productImage.src=liveImage.getAttribute('src');video.play().catch(function(){});sound.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();video.muted=!video.muted;var muted=video.muted;sound.setAttribute('aria-pressed',muted?'true':'false');sound.setAttribute('aria-label',muted?'Activar sonido de la presentadora':'Silenciar a la presentadora');sound.textContent=muted?'🔇 Activar sonido':'🔊 Silenciar';if(!muted)video.play().catch(function(){})});video.addEventListener('error',function(){video.hidden=true;fallback.style.display='flex'});})();
+</script>
+{% endif %}
 <section class="mv-entry" aria-labelledby="mvEntryTitle">
  <div class="mv-entry-copy"><span class="mv-kicker">NUEVO · EXPERIENCIA INTERACTIVA</span><h2 id="mvEntryTitle">Armá tu mesa con Alma</h2><p>Contale qué necesitás. Exploramos productos del catálogo y armamos una selección dentro de tu presupuesto.</p></div>
  <button type="button" class="mv-open" id="mvOpen">✨ Probar Mesa Viva <span aria-hidden="true">→</span></button>
