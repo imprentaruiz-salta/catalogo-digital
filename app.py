@@ -1470,6 +1470,7 @@ def libreria_ruiz_catalogo_pdf():
     from reportlab.lib.units import mm
     from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image as PDFImage, Flowable
     from reportlab.graphics.barcode import qr
+    from reportlab.graphics.shapes import Drawing
     from reportlab.graphics import renderPDF
     from xml.sax.saxutils import escape
     from urllib.parse import urlsplit
