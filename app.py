@@ -1460,6 +1460,134 @@ def index():
     if slug=='libreria-ruiz' and not products:
         return render_ruiz_emergency_price_catalog()
     cfg=current_config(); return render_catalog_page(products,get_showcase(slug),cfg)
+@app.route('/c/libreria-ruiz/catalogo.pdf')
+def libreria_ruiz_catalogo_pdf():
+    """Generate a fresh, printable catalog PDF directly from active live product data."""
+    from reportlab.lib import colors
+    from reportlab.lib.enums import TA_CENTER, TA_LEFT
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image as PDFImage, KeepTogether
+    from reportlab.pdfbase.pdfmetrics import stringWidth
+    from reportlab.graphics.barcode import qr
+    from reportlab.graphics import renderPDF
+    from xml.sax.saxutils import escape
+    from urllib.parse import urlsplit
+
+    catalog_url='https://catalogo-app-zm3w.onrender.com/c/libreria-ruiz'
+    products=[]
+    with get_db() as db:
+        rows=db.execute("SELECT * FROM productos WHERE activo=1 AND catalogo_slug='libreria-ruiz' ORDER BY categoria COLLATE NOCASE, nombre COLLATE NOCASE").fetchall()
+        cfg_row=db.execute("SELECT nombre,whatsapp FROM catalogos WHERE slug='libreria-ruiz' AND activo=1").fetchone()
+    cfg=dict(cfg_row) if cfg_row else {'nombre':'Librería Ruíz','whatsapp':'5493872101274'}
+    products=[dict(r) for r in rows]
+    out=io.BytesIO()
+    styles=getSampleStyleSheet()
+    styles.add(ParagraphStyle(name='RuizTitle',parent=styles['Title'],fontName='Helvetica-Bold',fontSize=22,leading=26,textColor=colors.HexColor('#12395b'),alignment=TA_LEFT,spaceAfter=3))
+    styles.add(ParagraphStyle(name='RuizSub',parent=styles['Normal'],fontName='Helvetica',fontSize=9,leading=12,textColor=colors.HexColor('#506579')))
+    styles.add(ParagraphStyle(name='RuizCat',parent=styles['Heading2'],fontName='Helvetica-Bold',fontSize=13,leading=16,textColor=colors.HexColor('#1266a5'),spaceBefore=8,spaceAfter=5,keepWithNext=True))
+    styles.add(ParagraphStyle(name='RuizName',parent=styles['BodyText'],fontName='Helvetica-Bold',fontSize=8.4,leading=10.3,textColor=colors.HexColor('#17324d'),spaceAfter=3))
+    styles.add(ParagraphStyle(name='RuizDetail',parent=styles['BodyText'],fontName='Helvetica',fontSize=7.2,leading=9,textColor=colors.HexColor('#526579')))
+    styles.add(ParagraphStyle(name='RuizPrice',parent=styles['BodyText'],fontName='Helvetica-Bold',fontSize=9,leading=11,textColor=colors.HexColor('#d46a11'),spaceBefore=3))
+    styles.add(ParagraphStyle(name='RuizFoot',parent=styles['Normal'],fontName='Helvetica',fontSize=7,leading=9,textColor=colors.HexColor('#61758a'),alignment=TA_CENTER))
+
+    class CatalogQR:
+        def __init__(self, size=25*mm): self.size=size
+        def draw(self,canvas,x,y):
+            widget=qr.QrCodeWidget(catalog_url,barLevel='M')
+            x0,y0,x1,y1=widget.getBounds()
+            canvas.saveState(); canvas.translate(x,y); canvas.scale(self.size/(x1-x0),self.size/(y1-y0)); renderPDF.draw(widget,canvas,0,0); canvas.restoreState()
+
+    def on_page(canvas,doc):
+        canvas.saveState()
+        w,h=A4
+        if doc.page>1:
+            canvas.setFillColor(colors.HexColor('#12395b'));canvas.rect(0,h-12*mm,w,12*mm,fill=1,stroke=0)
+            canvas.setFillColor(colors.white);canvas.setFont('Helvetica-Bold',8.5);canvas.drawString(15*mm,h-8*mm,'Librería Ruíz · Catálogo digital')
+        canvas.setStrokeColor(colors.HexColor('#dbe5ef'));canvas.line(15*mm,13*mm,w-15*mm,13*mm)
+        canvas.setFont('Helvetica',7);canvas.setFillColor(colors.HexColor('#64748b'))
+        canvas.drawString(15*mm,8.5*mm,'Precios publicados en ARS · Consultá disponibilidad antes de pagar')
+        canvas.drawRightString(w-15*mm,8.5*mm,str(doc.page))
+        canvas.restoreState()
+
+    doc=SimpleDocTemplate(out,pagesize=A4,rightMargin=14*mm,leftMargin=14*mm,topMargin=17*mm,bottomMargin=18*mm,title='Catálogo Librería Ruíz',author='Librería Ruíz')
+    story=[]
+    stamp=datetime.now(ZoneInfo('America/Argentina/Salta')).strftime('%d/%m/%Y %H:%M')
+    header=Table([[ [Paragraph('Librería Ruíz',styles['RuizTitle']),Paragraph('Catálogo digital · productos, fotos y precios vigentes',styles['RuizSub']),Paragraph(f'Generado automáticamente: {stamp} · {len(products)} productos',styles['RuizSub'])], CatalogQR(23*mm) ]],colWidths=[doc.width-29*mm,29*mm])
+    header.setStyle(TableStyle([('VALIGN',(0,0),(-1,-1),'MIDDLE'),('ALIGN',(1,0),(1,0),'RIGHT'),('LEFTPADDING',(0,0),(-1,-1),0),('RIGHTPADDING',(0,0),(-1,-1),0),('BOTTOMPADDING',(0,0),(-1,-1),4)]))
+    story += [header,Spacer(1,2*mm),Paragraph('Escaneá el QR para abrir el catálogo online. El PDF se actualiza cada vez que lo descargás; los precios y las fotos se leen del catálogo publicado en ese momento.',styles['RuizSub']),Spacer(1,5*mm)]
+
+    def pdf_text(value):
+        return escape(str(value or '').encode('cp1252','ignore').decode('cp1252'))
+
+    def photo_flowable(product):
+        raw=str(product.get('foto') or '').strip()
+        if not raw:return Paragraph('Sin foto',styles['RuizDetail'])
+        try:
+            if raw.startswith('/static/uploads/'):
+                path=os.path.join(UPLOAD_FOLDER,os.path.basename(raw))
+                if os.path.isfile(path): source=path
+                else: return Paragraph('Foto no disponible',styles['RuizDetail'])
+            elif raw.startswith('/static/'):
+                path=os.path.join(BASE_DIR,raw.lstrip('/'))
+                if os.path.isfile(path): source=path
+                else: return Paragraph('Foto no disponible',styles['RuizDetail'])
+            elif raw.startswith('http://') or raw.startswith('https://'):
+                parsed=urlsplit(raw)
+                if parsed.scheme!='https' or parsed.netloc!='catalogo-app-zm3w.onrender.com': return Paragraph('Foto no disponible',styles['RuizDetail'])
+                req=urllib.request.Request(raw,headers={'User-Agent':'CatalogoRuizPDF/1.0'})
+                with urllib.request.urlopen(req,timeout=4) as response: data=response.read(3*1024*1024+1)
+                if len(data)>3*1024*1024:return Paragraph('Foto no disponible',styles['RuizDetail'])
+                source=io.BytesIO(data)
+            else:
+                path=os.path.join(UPLOAD_FOLDER,os.path.basename(raw))
+                if not os.path.isfile(path): return Paragraph('Foto no disponible',styles['RuizDetail'])
+                source=path
+            return PDFImage(source,width=21*mm,height=21*mm,kind='proportional',hAlign='CENTER')
+        except Exception:
+            return Paragraph('Foto no disponible',styles['RuizDetail'])
+
+    groups={}
+    for product in products: groups.setdefault(str(product.get('categoria') or 'Otros'),[]).append(product)
+    for category,items in sorted(groups.items(),key=lambda kv:kv[0].casefold()):
+        story.append(Paragraph(pdf_text(product_name(category)),styles['RuizCat']))
+        cards=[]
+        for product in items:
+            code=str(product.get('codigo') or '')
+            name=pdf_text(product_name(product.get('nombre') or 'Producto'))
+            brand=pdf_text(product.get('marca') or '')
+            price=float(product.get('precio') or 0)
+            price_text=('ARS $'+f'{price:,.0f}'.replace(',','.')) if price>0 else 'Precio a consultar'
+            code_text=pdf_text(code)
+            detail=f'{brand} · Código {code_text}' if brand else f'Código {code_text}'
+            target=catalog_url+'/p/'+urllib.parse.quote(code,safe='')
+            image=photo_flowable(product)
+            basis=price_label(product)
+            if basis == 'Precio por rollo': basis='Precio publicado'
+            basis=pdf_text(basis)
+            text=[Paragraph(name,styles['RuizName']),Paragraph(detail,styles['RuizDetail']),Paragraph(pdf_text(price_text)+' · '+basis,styles['RuizPrice']),Paragraph(f'<link href="{escape(target, {chr(34): "&quot;"})}" color="#1266a5">Ver ficha online</link>',styles['RuizDetail'])]
+            card=Table([[image,text]],colWidths=[25*mm,doc.width/2-33*mm])
+            card.setStyle(TableStyle([('VALIGN',(0,0),(-1,-1),'MIDDLE'),('BOX',(0,0),(-1,-1),0.45,colors.HexColor('#dbe5ef')),('BACKGROUND',(0,0),(-1,-1),colors.white),('LEFTPADDING',(0,0),(-1,-1),4),('RIGHTPADDING',(0,0),(-1,-1),4),('TOPPADDING',(0,0),(-1,-1),4),('BOTTOMPADDING',(0,0),(-1,-1),4)]))
+            cards.append(card)
+        rows=[]
+        for i in range(0,len(cards),2): rows.append([cards[i],cards[i+1] if i+1<len(cards) else ''])
+        if rows:
+            grid=Table(rows,colWidths=[doc.width/2,doc.width/2],hAlign='LEFT',repeatRows=0)
+            grid.setStyle(TableStyle([('VALIGN',(0,0),(-1,-1),'TOP'),('LEFTPADDING',(0,0),(-1,-1),0),('RIGHTPADDING',(0,0),(-1,-1),4),('TOPPADDING',(0,0),(-1,-1),2),('BOTTOMPADDING',(0,0),(-1,-1),2)]))
+            story.append(grid)
+    story += [Spacer(1,4*mm),Paragraph('Librería Ruíz · Salta · Consultas y confirmación de disponibilidad por WhatsApp: +54 9 3872 10-1274',styles['RuizFoot']),Paragraph('Precios informativos en pesos argentinos. Confirmá precio, stock y variante con Librería Ruíz antes de pagar.',styles['RuizFoot'])]
+    try:
+        doc.build(story,onFirstPage=on_page,onLaterPages=on_page)
+    except Exception:
+        app.logger.exception('No se pudo generar el catálogo PDF actualizado')
+        return ('No se pudo generar el PDF en este momento.',500,{'Cache-Control':'no-store'})
+    response=app.response_class(out.getvalue(),mimetype='application/pdf')
+    response.headers['Content-Disposition']='inline; filename="catalogo-libreria-ruiz.pdf"'
+    response.headers['Cache-Control']='no-store, no-cache, must-revalidate, max-age=0'
+    response.headers['Pragma']='no-cache'
+    return response
+
 @app.route('/c/<slug>')
 def catalogo_publico(slug):
     if slug in ('renas-beauty','vivero-los-colibries'):
