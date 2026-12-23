@@ -1299,42 +1299,7 @@ body.catalog-libreria-ruiz .ruiz-email-honey{position:absolute;left:-10000px;wid
 {% endif %}
 
 <main>
-{% if catalogo.slug == 'libreria-ruiz' %}
-<style>
-.ruiz-video-preview{position:relative;max-width:980px;margin:12px auto 18px;overflow:hidden;border:1px solid #d9e4f1;border-radius:22px;background:#102a43;color:#fff;box-shadow:0 10px 28px rgba(16,42,67,.18)}
-.ruiz-video-preview-link{display:grid;grid-template-columns:minmax(0,.94fr) minmax(0,1.06fr);min-height:280px;color:inherit;text-decoration:none}
-.ruiz-video-preview-link:focus-visible{outline:4px solid #ff8753;outline-offset:-4px;border-radius:22px}
-.ruiz-video-preview-copy{position:relative;z-index:1;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:26px 24px;background:radial-gradient(circle at 95% 5%,#174c6d 0,transparent 36%),linear-gradient(140deg,#102a43,#143b5a)}
-.ruiz-video-preview-brand{display:inline-flex;align-items:center;gap:9px;margin-bottom:14px;color:#fff;font-size:13px;font-weight:900;letter-spacing:.06em;text-transform:uppercase}
-.ruiz-video-preview-brand-mark{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:9px;background:#ff7647;color:white;font-weight:950;font-size:17px}
-.ruiz-video-preview-kicker{margin:0 0 8px;color:#ffb18d;font-size:10px;font-weight:900;letter-spacing:.12em;text-transform:uppercase}
-.ruiz-video-preview-copy h2{max-width:430px;margin:0 0 10px;color:#fff;font-size:clamp(25px,4vw,40px);font-weight:900;line-height:1.04;letter-spacing:-.03em}
-.ruiz-video-preview-copy h2 span{color:#ff9469}
-.ruiz-video-preview-copy p{max-width:410px;margin:0 0 18px;color:#e1edf6;font-size:14px;line-height:1.5}
-.ruiz-video-preview-cta{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:46px;padding:11px 17px;border-radius:12px;background:#ff7647;color:#fff;font-size:13px;font-weight:900;box-shadow:0 4px 14px #091c2e66}
-.ruiz-video-preview-right{position:relative;display:flex;flex-direction:column;justify-content:center;min-width:0;padding:16px;background:#f6f8fb}
-.ruiz-video-preview-stage{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:16/9;border-radius:15px;background:#102a43;box-shadow:0 6px 20px #102a432b}
-.ruiz-video-preview-stage video{display:block;width:100%;height:100%;object-fit:cover}
-.ruiz-video-preview-fallback{display:none;position:absolute;inset:0;align-items:center;justify-content:center;background:#102a43}
-.ruiz-video-preview-fallback img{width:100%;height:100%;object-fit:cover}
-.ruiz-video-preview-sound{position:absolute;z-index:3;left:24px;bottom:24px;min-height:40px;padding:8px 13px;border:1px solid #ffffffd9;border-radius:999px;background:#102a43e8;color:#fff;font-size:12px;font-weight:850;cursor:pointer;box-shadow:0 2px 10px #0004}
-.ruiz-video-preview-sound:focus-visible{outline:3px solid #ffae84;outline-offset:2px}
-.ruiz-video-preview-caption{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 3px 0;color:#173f5b;font-size:12px;font-weight:800}
-.ruiz-video-preview-caption span:last-child{color:#627789;font-weight:650}
-@media(max-width:650px){.ruiz-video-preview{margin:10px 10px 16px;border-radius:18px}.ruiz-video-preview-link{grid-template-columns:1fr;min-height:0}.ruiz-video-preview-copy{padding:18px 17px 15px}.ruiz-video-preview-brand{margin-bottom:10px}.ruiz-video-preview-copy h2{font-size:28px;max-width:360px}.ruiz-video-preview-copy p{font-size:13px;margin-bottom:13px}.ruiz-video-preview-cta{min-height:42px}.ruiz-video-preview-right{padding:0 12px 12px;background:#102a43}.ruiz-video-preview-stage{border:1px solid #ffffff26;border-radius:13px}.ruiz-video-preview-sound{left:22px;bottom:24px;min-height:37px;padding:7px 10px}.ruiz-video-preview-caption{color:#fff;padding:9px 2px 0;font-size:11px}.ruiz-video-preview-caption span:last-child{color:#c5d8e6}}
-@media(prefers-reduced-motion:reduce){.ruiz-video-preview video{animation:none}}
-</style>
-<section class="ruiz-video-preview" aria-labelledby="ruizVideoPreviewTitle">
- <a class="ruiz-video-preview-link" href="/c/libreria-ruiz" aria-label="Entrar al catálogo completo de Librería Ruíz en Salta">
-  <div class="ruiz-video-preview-copy"><div class="ruiz-video-preview-brand"><span class="ruiz-video-preview-brand-mark" aria-hidden="true">R</span> Librería Ruíz</div><p class="ruiz-video-preview-kicker">Útiles · Librería · Oficina · Salta</p><h2 id="ruizVideoPreviewTitle">Todo lo que buscás, <span>a un clic.</span></h2><p>Recorré el catálogo online de Librería Ruíz: encontrá productos y entrá a sus fichas para ver la información y consultar.</p><span class="ruiz-video-preview-cta">Entrar al catálogo <span aria-hidden="true">→</span></span></div>
-  <div class="ruiz-video-preview-right"><div class="ruiz-video-preview-stage"><video id="ruizCatalogPresenterPreview" src="/static/presentadora-libreria-ruiz-welcome.mp4" autoplay muted loop playsinline preload="metadata" poster="/static/og_libreria_ruiz_preview_20261222_v2.jpg?v=ruiz-preview-20261222-v2" aria-label="Presentadora de Librería Ruíz invitando a explorar el catálogo"></video><div class="ruiz-video-preview-fallback" id="ruizCatalogPresenterFallback"><img src="/static/og_libreria_ruiz_preview_20261222_v2.jpg?v=ruiz-preview-20261222-v2" alt="Librería Ruíz, útiles, librería y oficina en Salta"></div></div><div class="ruiz-video-preview-caption"><span>Presentación del catálogo</span><span>Salta, Argentina</span></div></div>
- </a>
- <button class="ruiz-video-preview-sound" id="ruizCatalogPresenterSound" type="button" aria-pressed="true" aria-label="Activar sonido de la presentadora">🔇 Activar sonido</button>
-</section>
-<script>
-(function(){var video=document.getElementById('ruizCatalogPresenterPreview'),sound=document.getElementById('ruizCatalogPresenterSound'),fallback=document.getElementById('ruizCatalogPresenterFallback');if(!video||!sound)return;video.muted=true;video.defaultMuted=true;video.play().catch(function(){});sound.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();video.muted=!video.muted;var muted=video.muted;sound.setAttribute('aria-pressed',muted?'true':'false');sound.setAttribute('aria-label',muted?'Activar sonido de la presentadora':'Silenciar a la presentadora');sound.textContent=muted?'🔇 Activar sonido':'🔊 Silenciar';if(!muted)video.play().catch(function(){})});video.addEventListener('error',function(){video.hidden=true;fallback.style.display='flex'});})();
-</script>
-{% endif %}
+
 <section class="mv-entry" aria-labelledby="mvEntryTitle">
  <div class="mv-entry-copy"><span class="mv-kicker">NUEVO · EXPERIENCIA INTERACTIVA</span><h2 id="mvEntryTitle">Armá tu mesa con Alma</h2><p>Contale qué necesitás. Exploramos productos del catálogo y armamos una selección dentro de tu presupuesto.</p></div>
  <button type="button" class="mv-open" id="mvOpen">✨ Probar Mesa Viva <span aria-hidden="true">→</span></button>
