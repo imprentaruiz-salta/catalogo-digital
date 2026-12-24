@@ -1151,6 +1151,15 @@ body.catalog-libreria-ruiz .ruiz-modal-select[aria-pressed=true]{background:#e8f
  <div class="search-status" id="searchStatus" aria-live="polite"></div>
 {% endif %}
 </header>
+{% if catalogo.slug == 'libreria-ruiz' %}
+<section class="ruiz-access-toolbar" aria-label="Opciones de accesibilidad">
+ <strong>Accesibilidad</strong>
+ <button type="button" id="ruizA11ySmaller" aria-label="Reducir tamaño del texto" title="Reducir texto">A−</button>
+ <button type="button" id="ruizA11yLarger" aria-label="Aumentar tamaño del texto" title="Aumentar texto">A+</button>
+ <button type="button" id="ruizA11yContrast" aria-pressed="false">◐ Alto contraste</button>
+ <span id="ruizA11yStatus" role="status" aria-live="polite" class="ruiz-a11y-status"></span>
+</section>
+{% endif %}
 {% if session.get('admin') and catalogo.slug == 'libreria-ruiz' %}<div class="ruiz-admin-recent-access"><a href="/admin/vistos-recientemente">👁 Ver mis vistos recientemente <span>Solo para tu sesión de administración</span></a></div>{% endif %}
 {% if catalogo.slug == 'libreria-ruiz' %}<div id="ruizOfflineNotice" class="ruiz-offline-notice" role="status" aria-live="polite" hidden></div>{% endif %}
 
@@ -1896,6 +1905,7 @@ form.addEventListener('submit',async function(e){e.preventDefault();var q=input.
  {% if catalogo.slug == 'libreria-ruiz' %}<button class="ruiz-demo-trigger" type="button" onclick="openRuizDemoFromCurrentProduct()" aria-label="Abrir video de prueba del producto"><strong><span class="ruiz-demo-play-icon" aria-hidden="true">▶</span>Probalo antes de elegir</strong><span>Ver el recuadro de video</span></button>{% endif %}
 
  <div class="modal-product-price" id="modalProductPrice"></div>
+ {% if catalogo.slug == 'libreria-ruiz' %}<div class="ruiz-a11y-speech-controls" aria-label="Escuchar este producto"><button type="button" id="ruizA11ySpeak">🔊 Escuchar nombre, descripción y precio</button><button type="button" id="ruizA11yStop" disabled>⏹ Detener lectura</button></div>{% endif %}
  <div class="modal-product-actions"><button class="modal-buy" id="modalBuyBtn">Agregar al pedido</button><button class="modal-add" id="modalAddBtn">🛒 Agregar al pedido</button></div>{% if catalogo.slug == 'libreria-ruiz' %}<a href="#" onclick="if(currentProduct){location.href='/p/'+encodeURIComponent(currentProduct.code)+'#pago-qr'};return false" style="display:block;text-align:center;color:#174882;font-size:13px;font-weight:bold;margin:10px 0">▦ Pagar con QR · Ualá Bis o Naranja X</a><div class="ruiz-modal-utilities" id="ruizModalUtilities" aria-label="Más opciones del producto"><button type="button" id="ruizModalQr" onclick="if(currentProduct)mostrarQRProducto(currentProduct.code,currentProduct.name)">▦ Ver QR</button><button type="button" id="ruizModalSave" onclick="if(currentProduct)toggleRuizSaved(currentProduct.code,currentProduct.name)">☆ Guardar para después</button></div><div class="ruiz-modal-share-actions" aria-label="Compartir producto"><button type="button" onclick="if(currentProduct)shareRuizProduct(currentProduct.code,currentProduct.name)">↗ Compartir producto</button><button type="button" onclick="if(currentProduct)copyRuizProductLink(currentProduct.code,currentProduct.name)">🔗 Copiar enlace</button></div><button type="button" id="ruizModalSelect" class="ruiz-select-product ruiz-modal-select" data-code="" aria-pressed="false">＋ Elegir para ticket</button><button type="button" class="ruiz-ticket-open-local ruiz-modal-ticket">🧾 Ver mi ticket y compartir</button>{% endif %}{% if catalogo.slug == 'renas-beauty' %}<button class="renata-modal-close-bottom" type="button" onclick="closeProduct()">Cerrar</button>{% endif %}
  </article>
 </div>
@@ -3921,6 +3931,54 @@ body.catalog-libreria-ruiz #almaChatDialog:not([hidden]){z-index:2147483002!impo
 <style id="alma-avatar-photo-final">body.catalog-libreria-ruiz #liaVoiceOpen{overflow:visible!important;padding:4px!important;border:3px solid #fff!important;border-radius:50%!important;background:linear-gradient(135deg,#f8fafc,#bfe9f2)!important;box-shadow:0 5px 18px rgba(18,63,83,.34)!important}body.catalog-libreria-ruiz #liaVoiceOpen .lia-avatar-photo{display:block!important;width:100%!important;height:100%!important;object-fit:cover!important;border-radius:50%!important}body.catalog-libreria-ruiz #liaVoiceOpen .lia-avatar-monogram{display:none!important}body.catalog-libreria-ruiz #liaVoiceOpen .lia-voice-mic{z-index:1!important}</style>
 <style id="ruiz-signal-contact-style">body.catalog-libreria-ruiz .ruiz-social-signal{border-color:#c8d5f3;background:#f6f8ff;color:#3a5cbb}body.catalog-libreria-ruiz .ruiz-social-signal .ruiz-social-icon{background:linear-gradient(135deg,#5275d8,#3a57b8)}body.catalog-libreria-ruiz .ruiz-social-signal:hover{background:#edf1ff}</style>
 <style id="ruiz-signal-fab-style">body.catalog-libreria-ruiz .ruiz-signal-fab{position:fixed!important;right:12px!important;left:auto!important;bottom:calc(278px + env(safe-area-inset-bottom,0px))!important;z-index:2147483000!important;display:flex!important;visibility:visible!important;pointer-events:auto!important;align-items:center!important;justify-content:center!important;width:52px!important;height:52px!important;padding:0!important;border:3px solid #fff!important;border-radius:50%!important;background:#3a76f0!important;box-shadow:0 5px 18px rgba(43,88,181,.38)!important;opacity:1!important;transform:none!important}.ruiz-signal-fab svg{display:block!important;width:46px!important;height:46px!important;flex:none!important}.ruiz-signal-fab:focus-visible{outline:3px solid #fbbf24!important;outline-offset:3px!important}.ruiz-signal-fab:hover{filter:brightness(1.08)!important;transform:translateY(-1px)!important}@media(max-width:599px){body.catalog-libreria-ruiz .ruiz-signal-fab{right:9px!important;bottom:calc(278px + env(safe-area-inset-bottom,0px))!important;width:52px!important;height:52px!important}}</style>
+
+{% if catalogo.slug == 'libreria-ruiz' %}
+<style id="ruizAccessibilityStyles">
+.ruiz-access-toolbar{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:10px auto 14px;padding:10px 12px;max-width:1040px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:14px;color:#12395b;font:700 13px/1.3 system-ui,sans-serif}
+.ruiz-access-toolbar button,.ruiz-a11y-speech-controls button{min-height:40px;border:1px solid #7aa6d2;border-radius:10px;background:#fff;color:#12395b;padding:8px 12px;font:700 14px/1.2 system-ui,sans-serif;cursor:pointer}
+.ruiz-access-toolbar button:focus-visible,.ruiz-a11y-speech-controls button:focus-visible{outline:3px solid #d97706;outline-offset:2px}
+.ruiz-access-toolbar button[aria-pressed="true"]{background:#12395b;color:#fff}
+.ruiz-a11y-status{font-size:12px;font-weight:500;min-width:80px}
+.ruiz-a11y-speech-controls{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.ruiz-a11y-speech-controls button:disabled{opacity:.6;cursor:default}
+body.ruiz-a11y-large .product-card .prod-name{font-size:calc(14px * var(--ruiz-a11y-scale,1.18))!important;line-height:1.45!important}
+body.ruiz-a11y-large .product-card .prod-desc{font-size:calc(11px * var(--ruiz-a11y-scale,1.18))!important;line-height:1.55!important}
+body.ruiz-a11y-large .product-card .prod-price{font-size:calc(16px * var(--ruiz-a11y-scale,1.18))!important}
+body.ruiz-a11y-large #modalProductName{font-size:1.35em!important;line-height:1.4!important}
+body.ruiz-a11y-large #modalProductDesc,body.ruiz-a11y-large #modalProductPrice{font-size:1.2em!important;line-height:1.55!important}
+body.ruiz-a11y-contrast{background:#000!important;color:#fff!important}
+body.ruiz-a11y-contrast .product-card,body.ruiz-a11y-contrast .product-modal,body.ruiz-a11y-contrast .showcase-card,body.ruiz-a11y-contrast .ruiz-access-toolbar{background:#000!important;color:#fff!important;border:2px solid #ffeb3b!important}
+body.ruiz-a11y-contrast .product-card *,body.ruiz-a11y-contrast .product-modal *,body.ruiz-a11y-contrast .showcase-card *,body.ruiz-a11y-contrast .ruiz-access-toolbar{color:#fff!important}
+body.ruiz-a11y-contrast .ruiz-access-toolbar button,body.ruiz-a11y-contrast .ruiz-a11y-speech-controls button{background:#000!important;color:#ffeb3b!important;border:2px solid #ffeb3b!important}
+body.ruiz-a11y-contrast a{color:#ffeb3b!important}
+@media(max-width:599px){.ruiz-access-toolbar{margin:8px 8px 12px;justify-content:flex-start}.ruiz-a11y-status{flex-basis:100%}.ruiz-a11y-speech-controls button{flex:1}}
+</style>
+<script>
+(function(){
+ var body=document.body,small=document.getElementById('ruizA11ySmaller'),large=document.getElementById('ruizA11yLarger'),contrast=document.getElementById('ruizA11yContrast'),status=document.getElementById('ruizA11yStatus'),speak=document.getElementById('ruizA11ySpeak'),stop=document.getElementById('ruizA11yStop');
+ if(!body||!body.classList.contains('catalog-libreria-ruiz'))return;
+ var KEY='ruiz-accessibility-v1',state={scale:1,contrast:false};
+ try{var saved=JSON.parse(localStorage.getItem(KEY)||'{}');if(saved&&typeof saved==='object'){state.scale=[1,1.12,1.24,1.36].indexOf(Number(saved.scale))>=0?Number(saved.scale):1;state.contrast=saved.contrast===true}}catch(e){}
+ function apply(){body.style.setProperty('--ruiz-a11y-scale',String(state.scale));body.classList.toggle('ruiz-a11y-large',state.scale>1);body.classList.toggle('ruiz-a11y-contrast',state.contrast);if(contrast)contrast.setAttribute('aria-pressed',state.contrast?'true':'false');try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){} }
+ function announce(message){if(status)status.textContent=message}
+ if(small)small.addEventListener('click',function(){state.scale=Math.max(1,Math.round((state.scale-.12)*100)/100);apply();announce(state.scale===1?'Tamaño normal':'Texto reducido un paso')});
+ if(large)large.addEventListener('click',function(){state.scale=Math.min(1.36,Math.round((state.scale+.12)*100)/100);apply();announce(state.scale>=1.36?'Texto en tamaño máximo':'Texto ampliado')});
+ if(contrast)contrast.addEventListener('click',function(){state.contrast=!state.contrast;apply();announce(state.contrast?'Alto contraste activado':'Alto contraste desactivado')});
+ function setSpeaking(on){if(speak)speak.disabled=!!on;if(stop)stop.disabled=!on}
+ if(speak)speak.addEventListener('click',function(){
+  if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){announce('Este navegador no tiene lectura en voz disponible');return}
+  if(!window.currentProduct){announce('Abrí primero la ficha de un producto');return}
+  var p=window.currentProduct,priceEl=document.getElementById('modalProductPrice'),nameEl=document.getElementById('modalProductName'),descEl=document.getElementById('modalProductDesc');
+  var title=(nameEl&&nameEl.textContent.trim())||p.name||'Producto',desc=(descEl&&descEl.textContent.trim())||p.desc||'',price=(priceEl&&priceEl.textContent.trim())||('Precio '+(p.price>0?'ARS '+new Intl.NumberFormat('es-AR').format(p.price):'a confirmar'));
+  var text=[title,desc,price].filter(Boolean).join('. '),utterance=new SpeechSynthesisUtterance(text);utterance.lang='es-AR';utterance.rate=.92;utterance.onstart=function(){setSpeaking(true);announce('Leyendo la ficha del producto')};utterance.onend=function(){setSpeaking(false);announce('Lectura finalizada')};utterance.onerror=function(){setSpeaking(false);announce('No se pudo iniciar la lectura')};window.speechSynthesis.cancel();window.speechSynthesis.speak(utterance)
+ });
+ if(stop)stop.addEventListener('click',function(){if(window.speechSynthesis)window.speechSynthesis.cancel();setSpeaking(false);announce('Lectura detenida')});
+ document.addEventListener('click',function(ev){if(ev.target&&ev.target.closest&&ev.target.closest('.product-modal-close')){if(window.speechSynthesis)window.speechSynthesis.cancel();setSpeaking(false)}});
+ apply();
+})();
+</script>
+{% endif %}
+
 </body>
 </html>
 
