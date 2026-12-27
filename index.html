@@ -4057,6 +4057,22 @@ body.catalog-libreria-ruiz #productOverlay .modal-product-image{height:clamp(340
 @media(max-width:380px){body.catalog-libreria-ruiz #ruizInlineQrBox img{width:60px;height:60px;flex-basis:60px}}
 </style>
 {% endif %}
+
+{% if catalogo.slug == 'libreria-ruiz' %}
+<style id="ruiz-category-colors-20261227">
+/* Acento durazno suave para rubros no libreros; los de librería mantienen el azul actual. */
+body.catalog-libreria-ruiz .ruiz-category-menu:is([data-category="bolsas herméticas"],[data-category="informatica"],[data-category="oficina"],[data-category="farmacia"],[data-category="pegamento"],[data-category="pilas"],[data-category="encendedores"]),
+body.catalog-libreria-ruiz .ruiz-category-carousel-card:is([data-category="bolsas herméticas"],[data-category="informatica"],[data-category="oficina"],[data-category="farmacia"],[data-category="pegamento"],[data-category="pilas"],[data-category="encendedores"]){
+ border-color:#f2d9c9;background:#fff1e8;color:#164e7a;
+}
+body.catalog-libreria-ruiz .ruiz-category-menu:is([data-category="bolsas herméticas"],[data-category="informatica"],[data-category="oficina"],[data-category="farmacia"],[data-category="pegamento"],[data-category="pilas"],[data-category="encendedores"]):hover,
+body.catalog-libreria-ruiz .ruiz-category-menu:is([data-category="bolsas herméticas"],[data-category="informatica"],[data-category="oficina"],[data-category="farmacia"],[data-category="pegamento"],[data-category="pilas"],[data-category="encendedores"]):active,
+body.catalog-libreria-ruiz .ruiz-category-carousel-card:is([data-category="bolsas herméticas"],[data-category="informatica"],[data-category="oficina"],[data-category="farmacia"],[data-category="pegamento"],[data-category="pilas"],[data-category="encendedores"]):hover,
+body.catalog-libreria-ruiz .ruiz-category-carousel-card:is([data-category="bolsas herméticas"],[data-category="informatica"],[data-category="oficina"],[data-category="farmacia"],[data-category="pegamento"],[data-category="pilas"],[data-category="encendedores"]):active{
+ border-color:#e9c7b3;background:#ffe7d8;color:#0f3d68;
+}
+</style>
+{% endif %}
 </body>
 </html>
 
