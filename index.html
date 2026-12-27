@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-{% set catalog_title = 'Librería Ruíz' if catalogo.slug == 'libreria-ruiz' else catalogo.nombre %}
+{% set catalog_title = 'Ruíz Shop' if catalogo.slug == 'libreria-ruiz' else catalogo.nombre %}
 <meta charset="UTF-8">
 <meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -1062,8 +1062,36 @@ body.catalog-libreria-ruiz .ruiz-modal-select{display:block;width:100%;min-heigh
 body.catalog-libreria-ruiz .ruiz-modal-select[aria-pressed=true]{background:#e8f7ec;border-color:#267044;color:#155d35}
 </style>
 <style id="ruiz-signal-fab-critical">body.catalog-libreria-ruiz .ruiz-signal-fab{position:fixed;right:12px;bottom:calc(278px + env(safe-area-inset-bottom,0px));z-index:2147483000;display:flex;align-items:center;justify-content:center;box-sizing:border-box;flex:0 0 52px;width:52px;height:52px;min-width:52px;min-height:52px;max-width:52px;max-height:52px;padding:0;border:3px solid #fff;border-radius:50%;overflow:hidden;background:#3a76f0;line-height:0;text-decoration:none}body.catalog-libreria-ruiz .ruiz-signal-fab svg{display:block;flex:none;width:46px;height:46px;min-width:46px;min-height:46px;max-width:46px;max-height:46px}</style>
+
+{% if catalogo.slug == 'libreria-ruiz' %}
+<style>
+body.ruiz-shop-gate{overflow:hidden!important}
+#ruizShopHome{position:fixed;inset:0;z-index:2147483646;overflow:auto;min-height:100dvh;padding:20px 16px 36px;box-sizing:border-box;background:linear-gradient(145deg,#fff9ed,#eaf9f6);font-family:system-ui,-apple-system,sans-serif;color:#092c4c;text-align:center}
+#ruizShopHome[hidden]{display:none!important}
+#ruizShopHome .rs-wrap{max-width:550px;margin:auto}
+#ruizShopHome img{display:block;width:min(260px,63vw);height:auto;border-radius:25px;margin:4px auto 17px;box-shadow:0 12px 35px rgba(15,71,89,.12)}
+#ruizShopHome h1{font-size:clamp(24px,6vw,32px);margin:6px 0;font-weight:900;line-height:1.15}
+#ruizShopHome p{font-size:15px;color:#38556b;margin:8px 0 21px}
+#ruizShopHome .rs-card{display:flex;align-items:center;gap:14px;width:100%;padding:17px;border:2px solid #bbe8df;border-radius:19px;background:#fff;color:#0b3655;text-align:left;text-decoration:none;box-shadow:0 8px 22px rgba(15,71,89,.12);box-sizing:border-box}
+#ruizShopHome .rs-icon{display:grid;place-items:center;background:#fff0bc;border-radius:14px;width:57px;height:57px;font-size:29px;flex:none}
+#ruizShopHome .rs-copy{display:flex;flex:1;flex-direction:column;gap:3px}.rs-copy strong{font-size:20px;font-weight:900}.rs-copy small{font-size:13px;color:#45647a;line-height:1.3}#ruizShopHome .rs-arrow{font-size:27px;color:#009d91;font-weight:900}
+#ruizShopHome .rs-bottom{font-size:13px;color:#476878;margin:20px 0 0}
+body.catalog-libreria-ruiz .rs-back{display:inline-flex;align-items:center;margin:8px 12px;padding:8px 13px;border:1px solid #b7e8dd;border-radius:999px;background:#e9faf5;color:#075e60;font:800 13px system-ui;text-decoration:none}
+</style>
+{% endif %}
 </head>
 <body class="notranslate catalog-{{ catalogo.slug }}{% if catalogo.slug == 'vivero-los-colibries' %} vivero-accordion{% endif %}{% if catalogo.slug == 'limpieza-abigail' %} has-abigail{% elif catalogo.slug == 'libreria-ruiz' %} has-ruiz{% elif catalogo.slug == 'renas-beauty' %} has-renata{% endif %}">
+
+{% if catalogo.slug == 'libreria-ruiz' and request.path.rstrip('/') == '/c/libreria-ruiz' %}
+<section id="ruizShopHome" aria-label="Inicio de Ruíz Shop" hidden>
+ <div class="rs-wrap"><img src="/static/ruiz-shop-logo-20261227.webp" alt="Ruíz Shop · De todo un poco" width="1024" height="1024">
+ <h1>¡Bienvenidos a Ruíz Shop!</h1><p>Elegí un rubro y descubrí nuestros productos.</p>
+ <a class="rs-card" href="/c/libreria-ruiz?rubro=libreria" id="ruizShopLibreria"><span class="rs-icon" aria-hidden="true">📚</span><span class="rs-copy"><strong>Librería</strong><small>Explorá todos los productos del catálogo actual</small></span><span class="rs-arrow" aria-hidden="true">›</span></a>
+ <div class="rs-bottom">Más rubros próximamente ✨</div></div>
+</section>
+<script>(function(){var u=new URL(location.href), direct=u.searchParams.has('rubro')||u.searchParams.has('resaltador')||u.searchParams.has('lang')||location.hash;if(!direct){document.body.classList.add('ruiz-shop-gate');document.getElementById('ruizShopHome').hidden=false}})();</script>
+{% endif %}
+
 {% macro cat_visual(cat, size='nav') -%}
  {% set n = cat|lower %}
  {% if n == 'papel higiénico' or n == 'papel higienico' or n == 'papel higiénicos' or n == 'papel higienicos' %}
@@ -1110,10 +1138,10 @@ body.catalog-libreria-ruiz .ruiz-modal-select[aria-pressed=true]{background:#e8f
 <header>
  <div class="hdr-top">
  <div class="logo-area">
- <img src="{{ '/static/logo_libreria_ruiz_user_icon_20261126.png?v=ruiz-logo-20261126c' if catalogo.slug == 'libreria-ruiz' else (catalogo.logo or 'https://share.zapia.com/lw6ro8nz7tp7k487va08fu') }}" alt="{{ catalog_title }}" style="width:48px;height:48px;object-fit:contain;border-radius:10px;background:transparent">
+ <img src="{{ '/static/ruiz-shop-logo-20261227.webp' if catalogo.slug == 'libreria-ruiz' else (catalogo.logo or 'https://share.zapia.com/lw6ro8nz7tp7k487va08fu') }}" alt="{{ catalog_title }}" style="width:48px;height:48px;object-fit:contain;border-radius:10px;background:transparent">
  <div class="logo-text">
  <h1>{{ catalog_title }}</h1>
- <span>{{ catalogo.subtitulo }}</span>
+ <span>{{ 'De todo un poco' if catalogo.slug == 'libreria-ruiz' else catalogo.subtitulo }}</span>
  </div>
  </div>
 {% if catalogo.slug == 'libreria-ruiz' %}<div class="language-switch ruiz-language-switch" role="group" aria-label="Language"><button type="button" id="langEs" onclick="setLanguage('es')" aria-label="Español">ES</button><button type="button" id="langEn" onclick="setLanguage('en')" aria-label="English">EN</button><button type="button" id="langZh" onclick="setLanguage('zh')" aria-label="中文">中文</button></div>{% endif %}
@@ -1151,6 +1179,7 @@ body.catalog-libreria-ruiz .ruiz-modal-select[aria-pressed=true]{background:#e8f
  <div class="search-status" id="searchStatus" aria-live="polite"></div>
 {% endif %}
 </header>
+{% if catalogo.slug == 'libreria-ruiz' and request.path.rstrip('/') == '/c/libreria-ruiz' %}<a class="rs-back" href="/c/libreria-ruiz">← Inicio Ruíz Shop</a>{% endif %}
 {% if catalogo.slug == 'libreria-ruiz' %}
 <section class="ruiz-access-toolbar" aria-label="Opciones de accesibilidad">
  <strong>Accesibilidad</strong>
