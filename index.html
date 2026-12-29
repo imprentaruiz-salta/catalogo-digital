@@ -1278,7 +1278,7 @@ body.catalog-libreria-ruiz .ruiz-email-honey{position:absolute;left:-10000px;wid
  {% for cat, marcas in cats.items() %}{% if cat|lower == 'biromes bic opacas 1 mm' %}<a href="#sec-{{ loop.index }}" class="ruiz-category-menu" data-category="biromes bic opacas 1 mm" aria-label="Ver biromes BIC opacas" onclick="filtrarCategoriaMenu(event,'biromes bic opacas 1 mm')"><span class="ruiz-category-icon">🖊️</span><span>Biromes BIC opacas</span><small>4 colores</small></a>{% endif %}{% endfor %}
  {% for cat, marcas in cats.items() %}{% if cat|lower == 'bolsas herméticas' %}<a href="#sec-{{ loop.index }}" class="ruiz-category-menu" data-category="bolsas herméticas" aria-label="Ver bolsas herméticas" onclick="filtrarCategoriaMenu(event,'bolsas herméticas')"><span class="ruiz-category-icon">🛍️</span><span>Bolsitas BolZip</span><small>2 productos</small></a>{% endif %}{% endfor %}
  {% for cat, marcas in cats.items() %}{% if cat|lower == 'oficina' %}<a href="#sec-{{ loop.index }}" class="ruiz-category-menu" data-category="informatica" aria-label="Ver informática" onclick="filtrarCategoriaMenu(event,'informatica')"><span class="ruiz-category-icon">💾</span><span>Informática</span><small>1 producto</small></a>{% endif %}{% endfor %}
- {% for cat, marcas in cats.items() %}{% if cat|lower == 'oficina' %}<a href="#sec-{{ loop.index }}" class="ruiz-category-menu" data-category="oficina" aria-label="Ver oficina y tecnología" title="Ver oficina y tecnología" onclick="filtrarCategoriaMenu(event,'oficina')"><span class="ruiz-category-icon">📎</span><span>Oficina</span><small>3 productos</small></a>{% endif %}{% endfor %}
+ <a href="#sec-oficina" class="ruiz-category-menu" data-category="oficina" data-ruiz-office-count="true" aria-label="Ver artículos útiles para oficina" title="Ver artículos útiles para oficina" onclick="filtrarCategoriaMenu(event,'oficina')"><span class="ruiz-category-icon">📎</span><span>Oficina</span><small>Calculando productos…</small></a>
  {% for cat, marcas in cats.items() %}{% if cat|lower == 'farmacia' %}<a href="#sec-{{ loop.index }}" class="ruiz-category-menu" data-category="farmacia" aria-label="Ver cuidado bucal" title="Ver cuidado bucal" onclick="filtrarCategoriaMenu(event,'farmacia')"><span class="ruiz-category-icon">🪥</span><span>Cuidado bucal</span><small>1 producto</small></a>{% endif %}{% endfor %}
  {% for cat, marcas in cats.items() %}{% if cat|lower == 'pegamento' %}<a href="#sec-{{ loop.index }}" class="ruiz-category-menu" data-category="pegamento" aria-label="Ver pegamento" title="Ver pegamento" onclick="filtrarCategoriaMenu(event,'pegamento')"><span class="ruiz-category-icon">🧴</span><span>Pegamento</span><small>2 productos</small></a>{% endif %}{% endfor %}
  {% for cat, marcas in cats.items() %}{% if cat|lower == 'pilas' %}<a href="#sec-{{ loop.index }}" class="ruiz-category-menu" data-category="pilas" aria-label="Ver Pilas y baterías AA y AAA" title="Ver Pilas y baterías AA y AAA" onclick="filtrarCategoriaMenu(event,'pilas')"><span class="ruiz-category-icon">🔋</span><span>Pilas</span><small>2 productos</small></a>{% endif %}{% endfor %}
@@ -2395,7 +2395,7 @@ function filtrarCategoriaMenu(ev,category){
  document.body.classList.remove('menu-only','product-selected');
  document.querySelectorAll('.ruiz-category-menu').forEach(function(a){a.classList.toggle('active',a===ev.currentTarget)});
  var cards=document.querySelectorAll('.product-card');
- cards.forEach(function(card){var match=ruizShopCodeAllowed(card.dataset.code)&&(category==='todos'||(category==='informatica'?card.dataset.code==='SANDISK-CRUZER-BLADE-16GB-2026':category==='oficina'?((card.dataset.category||'').toLowerCase()==='oficina'&&card.dataset.code!=='SANDISK-CRUZER-BLADE-16GB-2026'):(card.dataset.category||'').toLowerCase()===category));card.dataset.hidden=match?'false':'true'});
+ cards.forEach(function(card){var match=ruizShopCodeAllowed(card.dataset.code)&&(category==='todos'||(category==='informatica'?card.dataset.code==='SANDISK-CRUZER-BLADE-16GB-2026':category==='oficina'?['oficina','biromes','biromes bic opacas 1 mm','resaltadores','libreria','marcadores','carpetas','corrector en cinta','cinta adhesiva','reglas','papel'].indexOf((card.dataset.category||'').toLowerCase())!==-1:(card.dataset.category||'').toLowerCase()===category));card.dataset.hidden=match?'false':'true'});
  document.querySelectorAll('.cat-section').forEach(function(section){var has=section.querySelector('.product-card[data-hidden="false"]');section.classList.toggle('search-hidden',category!=='todos'&&!has);section.querySelectorAll('.brand-block').forEach(function(brand){var ok=brand.querySelector('.product-card[data-hidden="false"]');brand.classList.toggle('search-hidden',category!=='todos'&&!ok)})});
  var target=document.querySelector('.catalog-section-title');
  if(ev&&ev.currentTarget){var sectionId=(ev.currentTarget.getAttribute('href')||'').replace(/^#/,''),linkedSection=document.getElementById(sectionId);if(linkedSection&&linkedSection.classList.contains('cat-section'))target=linkedSection;}
@@ -2996,6 +2996,9 @@ document.addEventListener('keydown',function(event){if(event.key==='Escape')clos
   });
   var allCount=document.getElementById('ruizAllProductsCount');
   if(allCount)allCount.textContent=productCount+' productos';
+  var officeCategories=['oficina','biromes','biromes bic opacas 1 mm','resaltadores','libreria','marcadores','carpetas','corrector en cinta','cinta adhesiva','reglas','papel'];
+  var officeCount=cards.filter(function(card){return officeCategories.indexOf((card.getAttribute('data-category')||'').toLowerCase())!==-1 && (typeof ruizShopCodeAllowed!=='function'||ruizShopCodeAllowed(card.getAttribute('data-code')))}).length;
+  document.querySelectorAll('[data-ruiz-office-count]').forEach(function(link){var small=link.querySelector('small');if(small)small.textContent=officeCount+' productos';link.setAttribute('aria-label','Ver artículos útiles para oficina: '+officeCount+' productos');link.title='Ver artículos útiles para oficina: '+officeCount+' productos'});
   document.querySelectorAll('#ruizCategoryCarousel a[href="#sec-todos"]:not([data-category])').forEach(function(link){var small=link.querySelector('small');if(small)small.textContent=productCount+' productos';link.setAttribute('aria-label','Ver todos los productos: '+productCount);link.title='Ver todos los productos: '+productCount;});
   var brandSelect=document.getElementById('ruizFilterBrand');
   var colorSelect=document.getElementById('ruizFilterColor');
@@ -4071,6 +4074,13 @@ body.catalog-libreria-ruiz .ruiz-category-carousel-card:is([data-category="bolsa
 body.catalog-libreria-ruiz .ruiz-category-carousel-card:is([data-category="bolsas herméticas"],[data-category="informatica"],[data-category="oficina"],[data-category="farmacia"],[data-category="pegamento"],[data-category="pilas"],[data-category="encendedores"]):active{
  border-color:#e9c7b3;background:#ffe7d8;color:#0f3d68;
 }
+/* Oficina es un acceso temático de librería y conserva el azul. */
+body.catalog-libreria-ruiz .ruiz-category-menu[data-category="oficina"],
+body.catalog-libreria-ruiz .ruiz-category-carousel-card[data-category="oficina"]{border-color:#dbeafe!important;background:#f8fbff!important;color:#164e7a!important}
+body.catalog-libreria-ruiz .ruiz-category-menu[data-category="oficina"]:hover,
+body.catalog-libreria-ruiz .ruiz-category-menu[data-category="oficina"].active,
+body.catalog-libreria-ruiz .ruiz-category-carousel-card[data-category="oficina"]:hover,
+body.catalog-libreria-ruiz .ruiz-category-carousel-card[data-category="oficina"].active{border-color:#2563eb!important;background:#eff6ff!important;color:#0f3d68!important}
 </style>
 {% endif %}
 </body>
