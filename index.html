@@ -4101,6 +4101,8 @@ body.catalog-libreria-ruiz .ruiz-category-carousel-progress[hidden]{display:none
  function schedule(){if(!queued){queued=true;window.requestAnimationFrame(update)}}
  track.addEventListener('scroll',schedule,{passive:true});window.addEventListener('resize',schedule,{passive:true});
  if(window.ResizeObserver){new ResizeObserver(schedule).observe(track)}
+ if(window.MutationObserver){new MutationObserver(schedule).observe(track,{childList:true,subtree:true,characterData:true})}
+ track.parentElement.querySelectorAll('.ruiz-category-carousel-controls button').forEach(function(button){button.addEventListener('click',function(){schedule();setTimeout(schedule,400)})});
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',schedule,{once:true});
  schedule();setTimeout(schedule,500);setTimeout(schedule,1400);
 })();
