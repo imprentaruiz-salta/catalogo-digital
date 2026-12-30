@@ -1385,6 +1385,7 @@ body.catalog-libreria-ruiz .ruiz-email-honey{position:absolute;left:-10000px;wid
 <section class="ruiz-category-carousel-wrap" aria-label="Explorá las categorías de Librería Ruíz">
   <div class="ruiz-category-carousel-heading"><h2>📚 Buscá por categoría</h2><div class="ruiz-category-carousel-controls"><button type="button" aria-label="Categorías anteriores" title="Ver categorías anteriores" aria-controls="ruizCategoryCarousel" onclick="moverCarruselCategoriasRuiz(-1)">‹</button><span>Deslizá</span><button type="button" aria-label="Más categorías" title="Ver más categorías" aria-controls="ruizCategoryCarousel" onclick="moverCarruselCategoriasRuiz(1)">›</button></div></div>
   <div class="ruiz-category-carousel-track" id="ruizCategoryCarousel"></div>
+  <div class="ruiz-category-carousel-progress" id="ruizCategoryCarouselProgress" role="progressbar" aria-label="Avance del carrusel de categorías" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="ruiz-category-carousel-progress-thumb"></span></div>
 </section>
 <script>function moverCarruselCategoriasRuiz(direccion){var track=document.getElementById('ruizCategoryCarousel');if(!track)return;var card=track.querySelector('.ruiz-category-carousel-card');var paso=(card?card.getBoundingClientRect().width:130)+10;track.scrollBy({left:paso*direccion,behavior:'smooth'})}(function(){var source=document.querySelector('#catNav .category-track');var target=document.getElementById('ruizCategoryCarousel');if(!source||!target)return;source.querySelectorAll('a.ruiz-category-menu').forEach(function(item){var card=item.cloneNode(true);card.classList.remove('ruiz-category-menu','active');card.classList.add('ruiz-category-carousel-card');card.removeAttribute('onclick');card.addEventListener('click',function(ev){ev.preventDefault();item.click();target.querySelectorAll('.ruiz-category-carousel-card').forEach(function(other){other.classList.remove('active')});card.classList.add('active')});target.appendChild(card)})})();</script>
 {% endif %}
@@ -4082,6 +4083,28 @@ body.catalog-libreria-ruiz .ruiz-category-menu[data-category="oficina"].active,
 body.catalog-libreria-ruiz .ruiz-category-carousel-card[data-category="oficina"]:hover,
 body.catalog-libreria-ruiz .ruiz-category-carousel-card[data-category="oficina"].active{border-color:#2563eb!important;background:#eff6ff!important;color:#0f3d68!important}
 </style>
+{% endif %}
+
+{% if catalogo.slug == 'libreria-ruiz' %}
+<style id="ruiz-category-carousel-progress-style">
+body.catalog-libreria-ruiz .ruiz-category-carousel-progress{position:relative;height:5px;margin:4px 8px 1px;border-radius:999px;background:#e7edf3;overflow:hidden}
+body.catalog-libreria-ruiz .ruiz-category-carousel-progress-thumb{position:absolute;top:0;left:0;width:22%;height:100%;border-radius:999px;background:#3e80aa;transition:left .16s ease,width .16s ease;will-change:left}
+body.catalog-libreria-ruiz .ruiz-category-carousel-progress[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){body.catalog-libreria-ruiz .ruiz-category-carousel-progress-thumb{transition:none}}
+</style>
+<script id="ruiz-category-carousel-progress-script">
+(function(){
+ var track=document.getElementById('ruizCategoryCarousel'),bar=document.getElementById('ruizCategoryCarouselProgress');
+ if(!track||!bar)return;
+ var thumb=bar.querySelector('.ruiz-category-carousel-progress-thumb'),queued=false;
+ function update(){queued=false;var max=track.scrollWidth-track.clientWidth;if(max<=2){bar.hidden=true;return}bar.hidden=false;var visible=Math.max(8,Math.min(100,track.clientWidth/track.scrollWidth*100));var left=max>0?(track.scrollLeft/max)*(100-visible):0;thumb.style.width=visible+'%';thumb.style.left=left+'%';bar.setAttribute('aria-valuenow',String(Math.round(track.scrollLeft/max*100)));bar.setAttribute('aria-valuetext','Carrusel: '+Math.round(track.scrollLeft/max*100)+'% recorrido')}
+ function schedule(){if(!queued){queued=true;window.requestAnimationFrame(update)}}
+ track.addEventListener('scroll',schedule,{passive:true});window.addEventListener('resize',schedule,{passive:true});
+ if(window.ResizeObserver){new ResizeObserver(schedule).observe(track)}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',schedule,{once:true});
+ schedule();setTimeout(schedule,500);setTimeout(schedule,1400);
+})();
+</script>
 {% endif %}
 </body>
 </html>
