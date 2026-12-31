@@ -1783,8 +1783,9 @@ def producto_por_qr(code):
 RUÍZ_MP_RATE_LIMIT={}
 RUÍZ_MP_WEBHOOK_URL='https://catalogo-app-zm3w.onrender.com/api/mercadopago/webhook'
 RUÍZ_MP_RETURN_URL='https://catalogo-app-zm3w.onrender.com/pago/resultado'
-RUÍZ_MP_VARIANT_CODES={'FILGO-BORRAX-SE-COLORES-2026','KEYROAD-ADV-GEL-07-COLORES-2026','MAR-OLAMI-FIBRA-DOBLE-PUNTA-X12-2026','INTRA-GEL-FLUO-08-2026'}
+RUÍZ_MP_VARIANT_CODES={'CUMP-BAND-3309P-2026','FILGO-BORRAX-SE-COLORES-2026','KEYROAD-ADV-GEL-07-COLORES-2026','MAR-OLAMI-FIBRA-DOBLE-PUNTA-X12-2026','INTRA-GEL-FLUO-08-2026'}
 RUÍZ_MP_COLOR_OPTIONS={
+    'CUMP-BAND-3309P-2026':{'verde':'Verde','fucsia':'Fucsia'},
     'FILGO-BORRAX-SE-COLORES-2026':{'rojo':'Rojo','azul':'Azul','negro':'Negro'},
     'KEYROAD-ADV-GEL-07-COLORES-2026':{'amarillo':'Amarillo','naranja':'Naranja','rojo':'Rojo','violeta':'Violeta','celeste':'Celeste','rojo-claro':'Coral','negro':'Negro','celeste-claro':'Celeste claro','azul':'Azul','verde-lima':'Verde lima','verde-agua':'Verde agua'},
     'MAR-OLAMI-FIBRA-DOBLE-PUNTA-X12-2026':{'verde-oscuro':'Verde oscuro','celeste-rosado':'Celeste / rosa','amarillo':'Amarillo','turquesa':'Turquesa','verde-lima':'Verde lima','oliva':'Oliva','negro':'Negro','naranja':'Naranja','celeste-turquesa':'Celeste / turquesa','naranja-celeste':'Naranja / celeste','rosa':'Rosa','violeta':'Violeta'},
@@ -1988,12 +1989,18 @@ def api_ruiz_cart_order():
     if method not in ('mercadopago','transferencia'): return jsonify(ok=False,error='Elegí Mercado Pago o transferencia.'),400
     if not isinstance(raw,list) or not raw or len(raw)>80: return jsonify(ok=False,error='El pedido está vacío o tiene demasiados artículos.'),400
     quantities={}
+    fiesta_colors={}
     try:
         for item in raw:
             if not isinstance(item,dict): continue
             code=str(item.get('code') or item.get('codigo') or '').strip()
             qty=int(item.get('qty') or item.get('cantidad') or 0)
             if not code or len(code)>120 or qty<1 or qty>999: raise ValueError()
+            if code == 'CUMP-BAND-3309P-2026':
+                c=str(item.get('color') or '').lower()
+                if c not in ('verde','fucsia') or item.get('color_confirmado')!='si': return jsonify(ok=False,error='Elegí el color del banderín y confirmá su disponibilidad antes de pagar.'),400
+                if code in fiesta_colors and fiesta_colors[code]!=c: return jsonify(ok=False,error='Para elegir otro color del banderín, hacé un pedido separado.'),400
+                fiesta_colors[code]=c
             quantities[code]=quantities.get(code,0)+qty
         if not quantities or any(q>999 for q in quantities.values()): raise ValueError()
     except (TypeError,ValueError): return jsonify(ok=False,error='Revisá los productos y cantidades del pedido.'),400
@@ -2022,7 +2029,7 @@ def api_ruiz_cart_order():
                 if price<=0: raise ValueError('El precio de '+str(row['nombre'])+' no está confirmado. Consultanos antes de pagar.')
                 if stock<qty: raise ValueError('El stock publicado de '+str(row['nombre'])+' no alcanza para '+str(qty)+' unidades. Ajustá la cantidad y probá de nuevo.')
                 subtotal=round(price*qty,2);total+=subtotal
-                products.append({'code':code,'name':str(row['nombre']),'qty':qty,'unit_price':price,'subtotal':subtotal,'brand':str(row['marca'] or ''),'image':str(row['foto'] or '')})
+                products.append({'code':code,'name':str(row['nombre'])+(' · Color: '+fiesta_colors[code].capitalize() if code in fiesta_colors else ''),'qty':qty,'unit_price':price,'subtotal':subtotal,'brand':str(row['marca'] or ''),'image':str(row['foto'] or '')})
             total=round(total,2)
             amount_due=round(total if method=='transferencia' or data.get('modalidad')!='sena' else total/2,2)
             for it in products:
