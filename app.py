@@ -1783,8 +1783,9 @@ def producto_por_qr(code):
 RUÍZ_MP_RATE_LIMIT={}
 RUÍZ_MP_WEBHOOK_URL='https://catalogo-app-zm3w.onrender.com/api/mercadopago/webhook'
 RUÍZ_MP_RETURN_URL='https://catalogo-app-zm3w.onrender.com/pago/resultado'
-RUÍZ_MP_VARIANT_CODES={'CUMP-CORT-HOLOG-2026','FILGO-BORRAX-SE-COLORES-2026','KEYROAD-ADV-GEL-07-COLORES-2026','MAR-OLAMI-FIBRA-DOBLE-PUNTA-X12-2026','INTRA-GEL-FLUO-08-2026'}
+RUÍZ_MP_VARIANT_CODES={'CUMP-BAND-3309P-2026','CUMP-CORT-HOLOG-2026','FILGO-BORRAX-SE-COLORES-2026','KEYROAD-ADV-GEL-07-COLORES-2026','MAR-OLAMI-FIBRA-DOBLE-PUNTA-X12-2026','INTRA-GEL-FLUO-08-2026'}
 RUÍZ_MP_COLOR_OPTIONS={
+    'CUMP-BAND-3309P-2026':{'verde':'Verde','fucsia':'Fucsia'},
     'CUMP-CORT-HOLOG-2026':{'fucsia':'Fucsia','violeta':'Violeta'},
     'FILGO-BORRAX-SE-COLORES-2026':{'rojo':'Rojo','azul':'Azul','negro':'Negro'},
     'KEYROAD-ADV-GEL-07-COLORES-2026':{'amarillo':'Amarillo','naranja':'Naranja','rojo':'Rojo','violeta':'Violeta','celeste':'Celeste','rojo-claro':'Coral','negro':'Negro','celeste-claro':'Celeste claro','azul':'Azul','verde-lima':'Verde lima','verde-agua':'Verde agua'},
@@ -1949,7 +1950,7 @@ def ruiz_transferencia_product(code):
     price=float(row['precio'] or 0)
     available=max(0,int(row['stock_actual'] or 0))
     color_foto=''
-    if code == 'CUMP-CORT-HOLOG-2026':
+    if code in {'CUMP-CORT-HOLOG-2026','CUMP-BAND-3309P-2026'}:
         color_foto=RUÍZ_MP_COLOR_OPTIONS[code].get(request.form.get('color_foto',''),'')
     elif code in {'FABER-TRILUX-032M-COLORES-2026','FABER-FIESTA-45-COLORES-2026','KEYROAD-2EN1-COLORES-2026'}:
         colores=({'rosa':'Rosa','naranja':'Naranja','verde':'Verde','celeste':'Celeste'} if code=='KEYROAD-2EN1-COLORES-2026' else {k:v for k,v in [('amarillo', 'Amarillo'), ('azul', 'Azul'), ('blanco', 'Blanco'), ('celeste', 'Celeste'), ('coral', 'Coral'), ('fucsia', 'Fucsia'), ('gris', 'Gris'), ('malva', 'Malva'), ('marron', 'Marrón'), ('mostaza', 'Mostaza'), ('naranja', 'Naranja'), ('piel', 'Piel'), ('rojo', 'Rojo'), ('rosa-viejo', 'Rosa viejo'), ('rosa', 'Rosa'), ('turquesa', 'Turquesa'), ('verde-lima', 'Verde lima'), ('verde-menta', 'Verde menta'), ('verde-oliva', 'Verde oliva'), ('verde-oscuro', 'Verde oscuro'), ('verde', 'Verde'), ('violeta', 'Violeta')]} if code=='FABER-FIESTA-45-COLORES-2026' else {'verde':'Verde','rosa':'Rosa','marron':'Marrón','violeta':'Violeta','azul':'Azul','gris':'Gris','dorado':'Dorado','naranja':'Naranja'})
@@ -2005,6 +2006,7 @@ def api_ruiz_cart_order():
             code=str(item.get('code') or item.get('codigo') or '').strip()
             qty=int(item.get('qty') or item.get('cantidad') or 0)
             if not code or len(code)>120 or qty<1 or qty>999: raise ValueError()
+            if code == 'CUMP-BAND-3309P-2026': return jsonify(ok=False,error='Para pagar el banderín, abrí su ficha y confirmá antes la disponibilidad del color.'),400
             if code == 'CUMP-CORT-HOLOG-2026':
                 c=str(item.get('color') or '').lower()
                 if c not in ('fucsia','violeta') or item.get('color_confirmado')!='si': return jsonify(ok=False,error='Elegí el color y confirmá su disponibilidad antes de pagar.'),400
