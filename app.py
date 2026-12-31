@@ -1844,7 +1844,7 @@ def ruiz_checkout_product(code):
     if color_options:
         color_foto=color_options.get(request.form.get('color_foto',''),'')
         if not color_foto or request.form.get('color_confirmado')!='si':
-            flash('Elegí el color y confirmá por WhatsApp la disponibilidad antes de pagar. El stock total de 5 unidades es compartido.','error')
+            flash('Elegí el color y confirmá por WhatsApp la disponibilidad antes de pagar. El stock total es compartido.','error')
             return redirect(url_for('producto_por_qr',code=code),code=303)
     try: qty=int(request.form.get('cantidad') or 1)
     except (TypeError,ValueError): qty=0
@@ -1949,7 +1949,9 @@ def ruiz_transferencia_product(code):
     price=float(row['precio'] or 0)
     available=max(0,int(row['stock_actual'] or 0))
     color_foto=''
-    if code in {'FABER-TRILUX-032M-COLORES-2026','FABER-FIESTA-45-COLORES-2026','KEYROAD-2EN1-COLORES-2026'}:
+    if code == 'CUMP-CORT-HOLOG-2026':
+        color_foto=RUÍZ_MP_COLOR_OPTIONS[code].get(request.form.get('color_foto',''),'')
+    elif code in {'FABER-TRILUX-032M-COLORES-2026','FABER-FIESTA-45-COLORES-2026','KEYROAD-2EN1-COLORES-2026'}:
         colores=({'rosa':'Rosa','naranja':'Naranja','verde':'Verde','celeste':'Celeste'} if code=='KEYROAD-2EN1-COLORES-2026' else {k:v for k,v in [('amarillo', 'Amarillo'), ('azul', 'Azul'), ('blanco', 'Blanco'), ('celeste', 'Celeste'), ('coral', 'Coral'), ('fucsia', 'Fucsia'), ('gris', 'Gris'), ('malva', 'Malva'), ('marron', 'Marrón'), ('mostaza', 'Mostaza'), ('naranja', 'Naranja'), ('piel', 'Piel'), ('rojo', 'Rojo'), ('rosa-viejo', 'Rosa viejo'), ('rosa', 'Rosa'), ('turquesa', 'Turquesa'), ('verde-lima', 'Verde lima'), ('verde-menta', 'Verde menta'), ('verde-oliva', 'Verde oliva'), ('verde-oscuro', 'Verde oscuro'), ('verde', 'Verde'), ('violeta', 'Violeta')]} if code=='FABER-FIESTA-45-COLORES-2026' else {'verde':'Verde','rosa':'Rosa','marron':'Marrón','violeta':'Violeta','azul':'Azul','gris':'Gris','dorado':'Dorado','naranja':'Naranja'})
         color_foto=colores.get(request.form.get('color_foto',''),'')
         if not color_foto or request.form.get('color_confirmado')!='si':
@@ -1963,7 +1965,7 @@ def ruiz_transferencia_product(code):
     elif qty>available:
         block_reason='No hay stock confirmado para esa cantidad. Consultanos antes de transferir; no se aceptó ni reservó nada.'
     if block_reason:
-        msg=('Hola, quiero consultar por '+str(row['nombre'])+' (código '+str(row['codigo'])+') antes de pagar por transferencia a Fiwind. ¿Me confirmás precio y disponibilidad?')
+        msg=('Hola, quiero consultar por '+str(row['nombre'])+(' · color '+color_foto if color_foto else '')+' (código '+str(row['codigo'])+') antes de pagar por transferencia a Fiwind. ¿Me confirmás precio y disponibilidad?')
         wa_block='https://wa.me/5493872101274?text='+urllib.parse.quote(msg,safe='')
         blocker='''<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Confirmar antes de transferir · Librería Ruiz</title><body style="font:16px system-ui;background:#f3f7fb;color:#20354b;margin:0;padding:20px"><main style="max-width:520px;margin:3vh auto;background:white;padding:22px;border-radius:18px;box-shadow:0 8px 26px #1232"><h1 style="color:#103b67;font-size:23px">Confirmá antes de transferir</h1><p><strong>{{ nombre }}</strong><br>Código: {{ code }}</p><p>{{ reason }}</p><p>No transfieras todavía. Esta consulta no reserva stock ni confirma un pedido.</p><a href="{{ wa }}" target="_blank" rel="noopener" style="display:block;text-align:center;background:#128c55;color:white;padding:14px;border-radius:10px;text-decoration:none;font-weight:bold">Consultar precio o disponibilidad por WhatsApp</a><a href="{{ back }}" style="display:block;text-align:center;padding:14px">Volver al producto</a></main></body></html>'''
         resp=make_response(render_template_string(blocker,nombre=row['nombre'],code=code,reason=block_reason,wa=wa_block,back=url_for('producto_por_qr',code=code)))
@@ -2035,7 +2037,7 @@ def api_ruiz_cart_order():
                 if price<=0: raise ValueError('El precio de '+str(row['nombre'])+' no está confirmado. Consultanos antes de pagar.')
                 if stock<qty: raise ValueError('El stock publicado de '+str(row['nombre'])+' no alcanza para '+str(qty)+' unidades. Ajustá la cantidad y probá de nuevo.')
                 subtotal=round(price*qty,2);total+=subtotal
-                products.append({'code':code,'name':str(row['nombre']),'qty':qty,'unit_price':price,'subtotal':subtotal,'brand':str(row['marca'] or ''),'image':str(row['foto'] or '')})
+                products.append({'code':code,'name':str(row['nombre'])+(' · Color: '+cortina_colors[code].capitalize() if code in cortina_colors else ''),'qty':qty,'unit_price':price,'subtotal':subtotal,'brand':str(row['marca'] or ''),'image':str(row['foto'] or '')})
             total=round(total,2)
             amount_due=round(total if method=='transferencia' or data.get('modalidad')!='sena' else total/2,2)
             for it in products:
