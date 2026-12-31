@@ -1783,8 +1783,9 @@ def producto_por_qr(code):
 RUÍZ_MP_RATE_LIMIT={}
 RUÍZ_MP_WEBHOOK_URL='https://catalogo-app-zm3w.onrender.com/api/mercadopago/webhook'
 RUÍZ_MP_RETURN_URL='https://catalogo-app-zm3w.onrender.com/pago/resultado'
-RUÍZ_MP_VARIANT_CODES={'FILGO-BORRAX-SE-COLORES-2026','KEYROAD-ADV-GEL-07-COLORES-2026','MAR-OLAMI-FIBRA-DOBLE-PUNTA-X12-2026','INTRA-GEL-FLUO-08-2026'}
+RUÍZ_MP_VARIANT_CODES={'CUMP-CORT-HOLOG-2026','FILGO-BORRAX-SE-COLORES-2026','KEYROAD-ADV-GEL-07-COLORES-2026','MAR-OLAMI-FIBRA-DOBLE-PUNTA-X12-2026','INTRA-GEL-FLUO-08-2026'}
 RUÍZ_MP_COLOR_OPTIONS={
+    'CUMP-CORT-HOLOG-2026':{'fucsia':'Fucsia','violeta':'Violeta'},
     'FILGO-BORRAX-SE-COLORES-2026':{'rojo':'Rojo','azul':'Azul','negro':'Negro'},
     'KEYROAD-ADV-GEL-07-COLORES-2026':{'amarillo':'Amarillo','naranja':'Naranja','rojo':'Rojo','violeta':'Violeta','celeste':'Celeste','rojo-claro':'Coral','negro':'Negro','celeste-claro':'Celeste claro','azul':'Azul','verde-lima':'Verde lima','verde-agua':'Verde agua'},
     'MAR-OLAMI-FIBRA-DOBLE-PUNTA-X12-2026':{'verde-oscuro':'Verde oscuro','celeste-rosado':'Celeste / rosa','amarillo':'Amarillo','turquesa':'Turquesa','verde-lima':'Verde lima','oliva':'Oliva','negro':'Negro','naranja':'Naranja','celeste-turquesa':'Celeste / turquesa','naranja-celeste':'Naranja / celeste','rosa':'Rosa','violeta':'Violeta'},
@@ -1838,6 +1839,13 @@ def ruiz_checkout_product(code):
     if len(recent)>=8:
         flash('Esperá un minuto antes de volver a intentar.','error')
         return redirect(url_for('producto_por_qr',code=code),code=303)
+    color_foto=''
+    color_options=RUÍZ_MP_COLOR_OPTIONS.get(code)
+    if color_options:
+        color_foto=color_options.get(request.form.get('color_foto',''),'')
+        if not color_foto or request.form.get('color_confirmado')!='si':
+            flash('Elegí el color y confirmá por WhatsApp la disponibilidad antes de pagar. El stock total de 5 unidades es compartido.','error')
+            return redirect(url_for('producto_por_qr',code=code),code=303)
     try: qty=int(request.form.get('cantidad') or 1)
     except (TypeError,ValueError): qty=0
     if qty<1 or qty>10:
@@ -1988,12 +1996,17 @@ def api_ruiz_cart_order():
     if method not in ('mercadopago','transferencia'): return jsonify(ok=False,error='Elegí Mercado Pago o transferencia.'),400
     if not isinstance(raw,list) or not raw or len(raw)>80: return jsonify(ok=False,error='El pedido está vacío o tiene demasiados artículos.'),400
     quantities={}
+    cortina_colors={}
     try:
         for item in raw:
             if not isinstance(item,dict): continue
             code=str(item.get('code') or item.get('codigo') or '').strip()
             qty=int(item.get('qty') or item.get('cantidad') or 0)
             if not code or len(code)>120 or qty<1 or qty>999: raise ValueError()
+            if code == 'CUMP-CORT-HOLOG-2026':
+                c=str(item.get('color') or '').lower()
+                if c not in ('fucsia','violeta') or item.get('color_confirmado')!='si': return jsonify(ok=False,error='Elegí el color y confirmá su disponibilidad antes de pagar.'),400
+                cortina_colors[code]=c
             quantities[code]=quantities.get(code,0)+qty
         if not quantities or any(q>999 for q in quantities.values()): raise ValueError()
     except (TypeError,ValueError): return jsonify(ok=False,error='Revisá los productos y cantidades del pedido.'),400
