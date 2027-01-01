@@ -1482,12 +1482,29 @@ def libreria_ruiz_catalogo_pdf():
     from urllib.parse import urlsplit
 
     catalog_url='https://catalogo-app-zm3w.onrender.com/c/libreria-ruiz'
+    # Match the storefront exactly: its Jinja template restricts Librería Ruiz
+    # products to an explicit approved code list. The database can contain other
+    # active rows that are not published; exclude those from this PDF.
+    import ast
     products=[]
-    with get_db() as db:
-        rows=db.execute("SELECT * FROM productos WHERE activo=1 AND catalogo_slug='libreria-ruiz' ORDER BY categoria COLLATE NOCASE, nombre COLLATE NOCASE").fetchall()
-        cfg_row=db.execute("SELECT nombre,whatsapp FROM catalogos WHERE slug='libreria-ruiz' AND activo=1").fetchone()
-    cfg=dict(cfg_row) if cfg_row else {'nombre':'Librería Ruíz','whatsapp':'5493872101274'}
-    products=[dict(r) for r in rows]
+    try:
+        template_path=os.path.join(BASE_DIR,'index.html')
+        with open(template_path,encoding='utf-8') as template_file:
+            template_text=template_file.read()
+        match=re.search(r"pp\.codigo in (\[[^\]]+\])",template_text)
+        if not match:
+            raise ValueError('No se encontró la lista pública de productos')
+        visible_codes=set(ast.literal_eval(match.group(1)))
+        with get_db() as db:
+            rows=db.execute("SELECT * FROM productos WHERE activo=1 AND catalogo_slug='libreria-ruiz' ORDER BY categoria COLLATE NOCASE, nombre COLLATE NOCASE").fetchall()
+            cfg_row=db.execute("SELECT nombre,whatsapp FROM catalogos WHERE slug='libreria-ruiz' AND activo=1").fetchone()
+        cfg=dict(cfg_row) if cfg_row else {'nombre':'Librería Ruíz','whatsapp':'5493872101274'}
+        products=[dict(row) for row in rows if str(row['codigo']) in visible_codes]
+        if not products:
+            raise ValueError('La lista pública no coincide con productos activos')
+    except Exception:
+        app.logger.exception('No se pudo limitar el PDF a los productos públicos')
+        return ('No se pudo verificar el catálogo para generar el PDF.',503,{'Cache-Control':'no-store'})
     out=io.BytesIO()
     styles=getSampleStyleSheet()
     styles.add(ParagraphStyle(name='RuizTitle',parent=styles['Title'],fontName='Helvetica-Bold',fontSize=22,leading=26,textColor=colors.HexColor('#12395b'),alignment=TA_LEFT,spaceAfter=3))
