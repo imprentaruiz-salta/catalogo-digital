@@ -47,6 +47,11 @@ RUÍZ_ORDERS_PREFIX="orders"
 RUÍZ_ORDER_ADMIN_PASSWORD=os.environ.get("CATALOGO_ORDERS_ADMIN_PASSWORD","")
 RUÍZ_ORDER_MAX_PHOTO=12*1024*1024
 RUÍZ_ORDER_MAX_AUDIO=20*1024*1024
+RUÍZ_PRINT_MAX_FILE=20*1024*1024
+RUÍZ_PRINT_MAX_TOTAL=45*1024*1024
+RUÍZ_PRINT_MAX_FILES=40
+RUÍZ_PRINT_UNIT_PRICE=2000
+RUÍZ_PRINT_RATE_LIMIT={}
 RUÍZ_ORDER_RATE_LIMIT={}
 
 # Preserve the user-confirmed pre-reset baseline; old storage snapshots may be stale.
@@ -2492,6 +2497,132 @@ def _ruiz_orders_authenticated():
     token=session.get("ruiz_orders_admin")
     return isinstance(token,str) and hmac.compare_digest(token,"ok")
 
+
+RUÍZ_PRINT_ALLOWED_EXTS={"pdf","doc","docx","ppt","pptx","xls","xlsx","jpg","jpeg","png","webp"}
+RUÍZ_PRINT_MIME={"pdf":"application/pdf","doc":"application/msword","docx":"application/vnd.openxmlformats-officedocument.wordprocessingml.document","ppt":"application/vnd.ms-powerpoint","pptx":"application/vnd.openxmlformats-officedocument.presentationml.presentation","xls":"application/vnd.ms-excel","xlsx":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","jpg":"image/jpeg","jpeg":"image/jpeg","png":"image/png","webp":"image/webp"}
+def _ruiz_print_page_info(filename, raw):
+    ext=filename.rsplit(".",1)[-1].lower() if "." in filename else ""
+    if ext not in RUÍZ_PRINT_ALLOWED_EXTS: raise ValueError("Formato no admitido. Usá PDF, Word, PowerPoint, Excel o imagen JPG/PNG/WebP.")
+    if ext=="pdf":
+        if not raw.startswith(b"%PDF-"): raise ValueError("Un archivo no parece ser un PDF válido.")
+        try:
+            from pypdf import PdfReader
+            reader=PdfReader(io.BytesIO(raw),strict=True)
+            if reader.is_encrypted: return None,"PDF protegido con contraseña; páginas a confirmar."
+            pages=len(reader.pages)
+            if pages<1 or pages>5000:return None,"PDF con cantidad de páginas fuera del rango automático; confirmar."
+            return pages,""
+        except Exception:return None,"PDF dañado, con clave o ilegible; páginas a confirmar."
+    if ext in ("jpg","jpeg","png","webp"):
+        try:
+            with Image.open(io.BytesIO(raw)) as im:
+                if im.format not in ("JPEG","PNG","WEBP") or im.width*im.height>40000000:raise ValueError()
+                im.verify()
+            with Image.open(io.BytesIO(raw)) as im:
+                pages=int(getattr(im,"n_frames",1))
+                if pages!=1:return None,"Imagen animada/multipágina; páginas a confirmar."
+            return 1,""
+        except Exception:raise ValueError("Una imagen no se pudo validar como JPG, PNG o WebP, o excede 40 megapíxeles.")
+    # Word/PowerPoint/Excel use printer settings, fonts, paper size and pagination.
+    # Count is intentionally not guessed; server-side document rendering is not installed.
+    if ext in ("docx","pptx","xlsx"):
+        if not raw.startswith(b"PK\x03\x04"):raise ValueError("Un documento Office no tiene un contenedor válido.")
+    elif ext in ("doc","ppt","xls"):
+        if not raw.startswith(bytes.fromhex("D0CF11E0A1B11AE1")):raise ValueError("Un documento Office antiguo no tiene una firma válida.")
+    return None,"Archivo de Office: la cantidad de páginas depende de la vista de impresión y se confirma al recibirlo."
+def _ruiz_print_validate_files(file_storages):
+    if not file_storages or len(file_storages)>RUÍZ_PRINT_MAX_FILES:raise ValueError("Adjuntá entre 1 y 40 archivos.")
+    result=[];total=0
+    for fs in file_storages:
+        original=(fs.filename or "").replace("\\","/").split("/")[-1].strip()
+        from werkzeug.utils import secure_filename
+        safe=secure_filename(original)[:150]
+        if not safe or "." not in safe:raise ValueError("Cada archivo necesita un nombre y extensión reconocibles.")
+        raw=fs.read(RUÍZ_PRINT_MAX_FILE+1)
+        if not raw:raise ValueError("Hay un archivo vacío; quitálo o volvé a adjuntarlo.")
+        if len(raw)>RUÍZ_PRINT_MAX_FILE:raise ValueError("Cada archivo puede pesar como máximo 20 MB.")
+        total+=len(raw)
+        if total>RUÍZ_PRINT_MAX_TOTAL:raise ValueError("El conjunto de archivos supera 45 MB. Enviá menos archivos o comprimí las imágenes.")
+        pages,note=_ruiz_print_page_info(safe,raw)
+        ext=safe.rsplit(".",1)[-1].lower()
+        mime=RUÍZ_PRINT_MIME[ext]
+        result.append({"safe":safe,"original":original[:220],"ext":ext,"mime":mime,"raw":raw,"size":len(raw),"pages":pages,"note":note})
+    return result,total
+@app.route('/api/libreria/impresion-archivos/analizar',methods=['POST'])
+def api_ruiz_print_analyze():
+    peer=request.remote_addr or "unknown"; now=datetime.now(timezone.utc)
+    recent=[x for x in RUÍZ_PRINT_RATE_LIMIT.get(peer,[]) if (now-x).total_seconds()<600]
+    if len(recent)>=25:return jsonify(ok=False,error="Se hicieron muchos análisis seguidos. Esperá unos minutos."),429
+    try:files,total=_ruiz_print_validate_files(request.files.getlist("print_files"))
+    except ValueError as e:return jsonify(ok=False,error=str(e)),400
+    RUÍZ_PRINT_RATE_LIMIT[peer]=recent+[now]
+    return jsonify(ok=True,total_bytes=total,files=[{"name":x["original"],"size":x["size"],"pages":x["pages"],"note":x["note"]} for x in files])
+@app.route('/api/libreria/impresion-archivos',methods=['POST'])
+def api_ruiz_print_order():
+    if not SUPABASE_URL or not SUPABASE_SERVICE_KEY or not RUÍZ_ORDER_ADMIN_PASSWORD:return jsonify(ok=False,error="La recepción privada de pedidos no está configurada."),503
+    peer=request.remote_addr or "unknown"; now=datetime.now(ZoneInfo("America/Argentina/Salta"))
+    recent=[x for x in RUÍZ_ORDER_RATE_LIMIT.get(peer,[]) if (now-x).total_seconds()<600]
+    if len(recent)>=8:return jsonify(ok=False,error="Esperá unos minutos antes de volver a enviar."),429
+    name=" ".join((request.form.get("nombre") or "").split())[:100]
+    surname=" ".join((request.form.get("apellido") or "").split())[:100]
+    phone=" ".join((request.form.get("celular") or "").split())[:40]
+    mode_data=request.form.get("file_modes") or "[]"
+    try:modes=json.loads(mode_data)
+    except Exception:modes=[]
+    if not name or not surname or not phone:return jsonify(ok=False,error="Completá nombre, apellido y celular."),400
+    try:files,total_bytes=_ruiz_print_validate_files(request.files.getlist("print_files"))
+    except ValueError as e:return jsonify(ok=False,error=str(e)),400
+    if not isinstance(modes,list) or len(modes)!=len(files) or any(m not in ("color","bn","ambos") for m in modes):return jsonify(ok=False,error="Elegí color, blanco y negro o ambos para cada archivo."),400
+    try:copies=int(request.form.get("copias","1"))
+    except Exception:return jsonify(ok=False,error="La cantidad de copias no es válida."),400
+    if not 1<=copies<=100:return jsonify(ok=False,error="La cantidad debe ser de 1 a 100 copias."),400
+    duplex=request.form.get("caras") in ("duplex","2")
+    known_pages=sum(x["pages"] for x in files if x["pages"] is not None)
+    unknown_files=sum(1 for x in files if x["pages"] is None)
+    print_sets=sum(2 if modes[i]=="ambos" else 1 for i in range(len(files)))
+    known_faces=sum(x["pages"]*(2 if modes[i]=="ambos" else 1) for i,x in enumerate(files) if x["pages"] is not None)*copies
+    known_total=known_faces*RUÍZ_PRINT_UNIT_PRICE
+    sheets=sum(((x["pages"]+1)//2 if duplex else x["pages"])*(2 if modes[i]=="ambos" else 1)*copies for i,x in enumerate(files) if x["pages"] is not None)
+    summary=[]
+    for i,x in enumerate(files):
+        pg=x["pages"]
+        summary.append({"name":x["original"],"kind":"print_file","index":i,"path":"","filename":x["safe"],"mime":x["mime"],"size":x["size"],"pages":pg,"mode":modes[i],"note":x["note"]})
+    # Fixed, trusted price/formula; never accept client-submitted subtotal.
+    ticket=["PEDIDO DE IMPRESIÓN DE ARCHIVOS · LIBRERÍA RUÍZ",f"Cliente: {name} {surname}",f"WhatsApp/celular: {phone}",f"Modo de impresión: A4 · {'doble faz' if duplex else 'simple faz'} · {copies} copia(s)",f"Tarifa publicada: ARS {RUÍZ_PRINT_UNIT_PRICE:,} por faz (color y B/N)".replace(",","."),"Archivos:"]
+    for i,x in enumerate(files):ticket.append(f"{i+1}. {x['original']} · {'Color' if modes[i]=='color' else 'Blanco y negro'} · "+(f"{x['pages']} página(s)" if x['pages'] is not None else "páginas a confirmar"))
+    ticket.append(f"Total calculable confirmado: ARS {known_total:,}".replace(",","."))
+    ticket.append(f"Páginas contabilizadas: {known_pages} en {copies} copia(s); hojas estimadas {'doble faz' if duplex else 'simple faz'}: {sheets}." if known_pages else "No hay páginas que se puedan contar automáticamente.")
+    if unknown_files:ticket.append(f"Pendiente: {unknown_files} archivo(s) de Office o PDF no legible(s) con página a confirmar; su importe no está incluido en el total calculable.")
+    ticket.append("Cotización orientativa. Confirmar archivo, formato final, cantidad de páginas y total antes de imprimir.")
+    text="\n".join(ticket)
+    RUÍZ_ORDER_RATE_LIMIT[peer]=recent+[now]
+    order_id=now.strftime("%Y%m%d-%H%M%S-")+uuid.uuid4().hex[:10]
+    obj={"id":order_id,"created_at":now.isoformat(timespec="seconds"),"text":text,"items":[],"files":[],"status":"nuevo","type":"impresion_archivos","summary":{"name":name,"surname":surname,"phone":phone,"copies":copies,"duplex":duplex,"pages_counted":known_pages,"unknown_files":unknown_files,"known_faces":known_faces,"print_sets":print_sets,"known_total_ars":known_total,"sheet_estimate":sheets,"bytes":total_bytes,"unit_price_ars":RUÍZ_PRINT_UNIT_PRICE}}
+    uploaded=[]
+    try:
+        for i,x in enumerate(files):
+            path=f"orders/{order_id}/print_file_{i+1}.{x['ext']}"
+            with _ruiz_private_storage_request(path,"POST",x["raw"],x["mime"]) as response:response.read()
+            uploaded.append(path)
+            obj["files"].append({**summary[i],"path":path})
+        with _ruiz_private_storage_request(f"orders/{order_id}/order.json","POST",json.dumps(obj,ensure_ascii=False).encode(),"application/json") as response:response.read()
+    except Exception:
+        app.logger.exception("Private print-order storage failed")
+        for path in uploaded:
+            try:
+                req=urllib.request.Request(f"{SUPABASE_URL}/storage/v1/object/{RUÍZ_ORDERS_BUCKET}/{urllib.parse.quote(path,safe='/')}",method="DELETE",headers={"Authorization":f"Bearer {SUPABASE_SERVICE_KEY}","apikey":SUPABASE_SERVICE_KEY})
+                urllib.request.urlopen(req,timeout=10).read()
+            except Exception:pass
+        return jsonify(ok=False,error="No se guardó el pedido. Los archivos no quedaron en la bandeja; probá de nuevo."),503
+    notice="📥 Pedido de impresión · Librería Ruíz\nN° "+order_id+f"\nCliente: {name} {surname} · {phone}\n{len(files)} archivo(s), {total_bytes//1024//1024} MB\nPáginas contadas: {known_pages}; copias: {copies}; modo: {'doble faz' if duplex else 'simple faz'}\nTotal calculable confirmado: ARS "+format(known_total,",").replace(",",".")+(f"\nPendientes de página: {unknown_files}" if unknown_files else "")+"\nArchivos guardados en la bandeja privada. Abrir: https://catalogo-app-zm3w.onrender.com/admin/pedidos"
+    telegram_sent=False;token=os.environ.get("TELEGRAM_BOT_TOKEN","").strip();chat_id=os.environ.get("TELEGRAM_CHAT_ID","8899404755").strip()
+    if token and chat_id:
+        try:
+            payload=json.dumps({"chat_id":chat_id,"text":notice}).encode();req=urllib.request.Request("https://api.telegram.org/bot"+token+"/sendMessage",data=payload,method="POST",headers={"Content-Type":"application/json"})
+            with urllib.request.urlopen(req,timeout=15) as response:telegram_sent=bool(json.loads(response.read().decode()).get("ok"))
+        except Exception:app.logger.exception("Telegram print-order notice failed")
+    return jsonify(ok=True,id=order_id,pages_counted=known_pages,unknown_files=unknown_files,known_total_ars=known_total,notification_sent=telegram_sent),201
+
 @app.route('/api/libreria/pedido-completo',methods=['POST'])
 def api_libreria_pedido_completo():
     # Privately persist a Librería Ruiz order and its optional media, then alert Telegram.
@@ -2589,21 +2720,24 @@ def ruiz_orders_inbox():
     return render_template_string(_RUIZ_ORDERS_PAGE,orders=orders,error=error)
 
 @app.route('/admin/pedidos/archivo/<order_id>/<kind>')
-def ruiz_orders_file(order_id,kind):
+@app.route('/admin/pedidos/archivo/<order_id>/<kind>/<int:file_index>')
+def ruiz_orders_file(order_id,kind,file_index=None):
     if not _ruiz_orders_authenticated(): return redirect(url_for("ruiz_orders_login"))
-    if not __import__('re').fullmatch(r"\d{8}-\d{6}-[a-f0-9]{10}",order_id) or kind not in ("photo","audio"):
+    if not __import__('re').fullmatch(r"\d{8}-\d{6}-[a-f0-9]{10}",order_id) or kind not in ("photo","audio","print_file"):
         return "No encontrado",404
     try:
         order=_ruiz_private_get_json(f"orders/{order_id}/order.json")
-        file=next((x for x in order.get("files",[]) if x.get("kind")==kind),None)
-        if not file: return "No encontrado",404
-        with _ruiz_private_storage_request(file["path"]) as response: raw=response.read()
-        return send_file(io.BytesIO(raw),mimetype=file.get("mime","application/octet-stream"),as_attachment=(kind=="audio"),download_name=file.get("filename",kind))
+        matches=[x for x in order.get("files",[]) if x.get("kind")==kind]
+        file=(matches[file_index] if file_index is not None and file_index<len(matches) else (matches[0] if file_index is None and len(matches)==1 else None))
+        if not file:return "No encontrado",404
+        with _ruiz_private_storage_request(file["path"]) as response:raw=response.read(20*1024*1024+1)
+        if len(raw)>20*1024*1024:return "El archivo supera el tamaño permitido para descarga",413
+        return send_file(io.BytesIO(raw),mimetype=file.get("mime","application/octet-stream"),as_attachment=True,download_name=file.get("filename",kind),max_age=0)
     except Exception:
         app.logger.exception("Private order attachment download failed")
         return "No se pudo abrir el adjunto",503
 
-_RUIZ_ORDERS_PAGE='''<!doctype html><html lang="es"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Pedidos privados · Librería Ruiz</title><body style="font:15px system-ui;background:#edf3f8;margin:0;color:#193750"><header style="background:#dceafa;padding:18px max(18px,calc((100% - 860px)/2));display:flex;justify-content:space-between;align-items:center"><h1 style="font-size:22px;margin:0">📥 Pedidos de Librería Ruiz</h1><form action="/admin/pedidos/logout" method="post"><button>Salir</button></form></header><main style="max-width:860px;margin:20px auto;padding:0 14px">{% if error %}<p>{{error}}</p>{% elif not orders %}<p style="background:white;padding:20px;border-radius:12px">Todavía no hay pedidos.</p>{% endif %}{% for o in orders %}<article style="background:white;padding:18px;margin:12px 0;border-radius:14px;box-shadow:0 2px 8px #1231"><h2 style="font-size:17px">Pedido {{o.id}}</h2><p>{{o.created_at}}</p>{% if o['items'] %}<h3>Productos</h3><ul>{% for i in o['items'] %}<li>{{i.qty}} × {{i.name}} ({{i.code}})</li>{% endfor %}</ul>{% endif %}{% if o.text %}<h3>Texto del cliente</h3><pre style="white-space:pre-wrap;font:inherit;background:#f5f8fb;padding:12px;border-radius:8px">{{o.text}}</pre>{% endif %}{% for f in o['files'] %}<p>{% if f['kind']=='photo' %}<strong>Foto:</strong>{% else %}<strong>Audio:</strong>{% endif %} <a href="/admin/pedidos/archivo/{{o.id}}/{{f['kind']}}">Abrir adjunto ({{(f['size']/1024)|round|int}} KB)</a></p>{% endfor %}</article>{% endfor %}</main></body></html>'''
+_RUIZ_ORDERS_PAGE='''<!doctype html><html lang="es"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Pedidos privados · Librería Ruiz</title><body style="font:15px system-ui;background:#edf3f8;margin:0;color:#193750"><header style="background:#dceafa;padding:18px max(18px,calc((100% - 860px)/2));display:flex;justify-content:space-between;align-items:center"><h1 style="font-size:22px;margin:0">📥 Pedidos de Librería Ruiz</h1><form action="/admin/pedidos/logout" method="post"><button>Salir</button></form></header><main style="max-width:860px;margin:20px auto;padding:0 14px">{% if error %}<p>{{error}}</p>{% elif not orders %}<p style="background:white;padding:20px;border-radius:12px">Todavía no hay pedidos.</p>{% endif %}{% for o in orders %}<article style="background:white;padding:18px;margin:12px 0;border-radius:14px;box-shadow:0 2px 8px #1231"><h2 style="font-size:17px">Pedido {{o.id}}</h2><p>{{o.created_at}}</p>{% if o['items'] %}<h3>Productos</h3><ul>{% for i in o['items'] %}<li>{{i.qty}} × {{i.name}} ({{i.code}})</li>{% endfor %}</ul>{% endif %}{% if o.text %}<h3>Texto del cliente</h3><pre style="white-space:pre-wrap;font:inherit;background:#f5f8fb;padding:12px;border-radius:8px">{{o.text}}</pre>{% endif %}{% for f in o['files'] %}<p>{% if f['kind']=='photo' %}<strong>Foto:</strong>{% elif f['kind']=='audio' %}<strong>Audio:</strong>{% else %}<strong>Archivo {{loop.index}}:</strong> {{f.get('name',f.get('filename','documento'))}} · {{f.get('pages') if f.get('pages') else 'páginas a confirmar'}} · {{'Color' if f.get('mode')=='color' else ('B/N' if f.get('mode')=='bn' else '')}}{% endif %} <a href="/admin/pedidos/archivo/{{o.id}}/{{f['kind']}}{% if f['kind']=='print_file' %}/{{loop.index0}}{% endif %}">Abrir adjunto ({{(f['size']/1024)|round|int}} KB)</a></p>{% endfor %}</article>{% endfor %}</main></body></html>'''
 
 @app.route('/admin/login',methods=['GET','POST'])
 def admin_login():
