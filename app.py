@@ -50,7 +50,8 @@ RUÍZ_ORDER_MAX_AUDIO=20*1024*1024
 RUÍZ_PRINT_MAX_FILE=20*1024*1024
 RUÍZ_PRINT_MAX_TOTAL=45*1024*1024
 RUÍZ_PRINT_MAX_FILES=40
-RUÍZ_PRINT_UNIT_PRICE=2000
+RUÍZ_PRINT_BN_UNIT_PRICE=1000
+RUÍZ_PRINT_COLOR_UNIT_PRICE=1500
 RUÍZ_PRINT_RATE_LIMIT={}
 RUÍZ_ORDER_RATE_LIMIT={}
 
@@ -2581,15 +2582,20 @@ def api_ruiz_print_order():
     unknown_files=sum(1 for x in files if x["pages"] is None)
     print_sets=sum(2 if modes[i]=="ambos" else 1 for i in range(len(files)))
     known_faces=sum(x["pages"]*(2 if modes[i]=="ambos" else 1) for i,x in enumerate(files) if x["pages"] is not None)*copies
-    known_total=known_faces*RUÍZ_PRINT_UNIT_PRICE
+    bn_faces=sum(x["pages"]*(2 if modes[i]=="ambos" else 1) for i,x in enumerate(files) if x["pages"] is not None and modes[i] in ("bn","ambos"))*copies
+    color_faces=sum(x["pages"]*(2 if modes[i]=="ambos" else 1) for i,x in enumerate(files) if x["pages"] is not None and modes[i] in ("color","ambos"))*copies
+    # Both creates two jobs: one B/N copy and one color copy for the file.
+    known_total=bn_faces*RUÍZ_PRINT_BN_UNIT_PRICE+color_faces*RUÍZ_PRINT_COLOR_UNIT_PRICE
     sheets=sum(((x["pages"]+1)//2 if duplex else x["pages"])*(2 if modes[i]=="ambos" else 1)*copies for i,x in enumerate(files) if x["pages"] is not None)
     summary=[]
     for i,x in enumerate(files):
         pg=x["pages"]
         summary.append({"name":x["original"],"kind":"print_file","index":i,"path":"","filename":x["safe"],"mime":x["mime"],"size":x["size"],"pages":pg,"mode":modes[i],"note":x["note"]})
     # Fixed, trusted price/formula; never accept client-submitted subtotal.
-    ticket=["PEDIDO DE IMPRESIÓN DE ARCHIVOS · LIBRERÍA RUÍZ",f"Cliente: {name} {surname}",f"WhatsApp/celular: {phone}",f"Modo de impresión: A4 · {'doble faz' if duplex else 'simple faz'} · {copies} copia(s)",f"Tarifa publicada: ARS {RUÍZ_PRINT_UNIT_PRICE:,} por faz (color y B/N)".replace(",","."),"Archivos:"]
-    for i,x in enumerate(files):ticket.append(f"{i+1}. {x['original']} · {'Color' if modes[i]=='color' else 'Blanco y negro'} · "+(f"{x['pages']} página(s)" if x['pages'] is not None else "páginas a confirmar"))
+    ticket=["PEDIDO DE IMPRESIÓN DE ARCHIVOS · LIBRERÍA RUÍZ",f"Cliente: {name} {surname}",f"WhatsApp/celular: {phone}",f"Modo de impresión: A4 · {'doble faz' if duplex else 'simple faz'} · {copies} copia(s)","Tarifas: B/N ARS 1.000 por faz · Color ARS 1.500 por faz","Archivos:"]
+    for i,x in enumerate(files):
+        mode_label={"bn":"Blanco y negro · ARS 1.000/faz","color":"Color · ARS 1.500/faz","ambos":"Dos trabajos: B/N ARS 1.000/faz + Color ARS 1.500/faz"}[modes[i]]
+        ticket.append(f"{i+1}. {x['original']} · {mode_label} · "+(f"{x['pages']} página(s)" if x['pages'] is not None else "páginas a confirmar"))
     ticket.append(f"Total calculable confirmado: ARS {known_total:,}".replace(",","."))
     ticket.append(f"Páginas de documento contabilizadas: {known_pages}; caras impresas calculables: {known_faces}; hojas estimadas {'doble faz' if duplex else 'simple faz'}: {sheets}." if known_pages else "No hay páginas que se puedan contar automáticamente.")
     if unknown_files:ticket.append(f"Pendiente: {unknown_files} archivo(s) de Office o PDF no legible(s) con página a confirmar; su importe no está incluido en el total calculable.")
@@ -2597,7 +2603,7 @@ def api_ruiz_print_order():
     text="\n".join(ticket)
     RUÍZ_ORDER_RATE_LIMIT[peer]=recent+[now]
     order_id=now.strftime("%Y%m%d-%H%M%S-")+uuid.uuid4().hex[:10]
-    obj={"id":order_id,"created_at":now.isoformat(timespec="seconds"),"text":text,"items":[],"files":[],"status":"nuevo","type":"impresion_archivos","summary":{"name":name,"surname":surname,"phone":phone,"copies":copies,"duplex":duplex,"pages_counted":known_pages,"unknown_files":unknown_files,"known_faces":known_faces,"print_sets":print_sets,"known_total_ars":known_total,"sheet_estimate":sheets,"bytes":total_bytes,"unit_price_ars":RUÍZ_PRINT_UNIT_PRICE}}
+    obj={"id":order_id,"created_at":now.isoformat(timespec="seconds"),"text":text,"items":[],"files":[],"status":"nuevo","type":"impresion_archivos","summary":{"name":name,"surname":surname,"phone":phone,"copies":copies,"duplex":duplex,"pages_counted":known_pages,"unknown_files":unknown_files,"known_faces":known_faces,"print_sets":print_sets,"known_total_ars":known_total,"sheet_estimate":sheets,"bytes":total_bytes,"unit_price_bn_ars":RUÍZ_PRINT_BN_UNIT_PRICE,"unit_price_color_ars":RUÍZ_PRINT_COLOR_UNIT_PRICE,"known_bn_faces":bn_faces,"known_color_faces":color_faces}}
     uploaded=[]
     try:
         for i,x in enumerate(files):
@@ -2614,7 +2620,7 @@ def api_ruiz_print_order():
                 urllib.request.urlopen(req,timeout=10).read()
             except Exception:pass
         return jsonify(ok=False,error="No se guardó el pedido. Los archivos no quedaron en la bandeja; probá de nuevo."),503
-    notice="📥 Pedido de impresión · Librería Ruíz\nN° "+order_id+f"\nCliente: {name} {surname} · {phone}\n{len(files)} archivo(s), {total_bytes//1024//1024} MB\nPáginas contadas: {known_pages}; copias: {copies}; modo: {'doble faz' if duplex else 'simple faz'}\nTotal calculable confirmado: ARS "+format(known_total,",").replace(",",".")+(f"\nPendientes de página: {unknown_files}" if unknown_files else "")+"\nArchivos guardados en la bandeja privada. Abrir: https://catalogo-app-zm3w.onrender.com/admin/pedidos"
+    notice="📥 Pedido de impresión · Librería Ruíz\nN° "+order_id+f"\nCliente: {name} {surname} · {phone}\n{len(files)} archivo(s), {total_bytes//1024//1024} MB\nPáginas contadas: {known_pages}; copias: {copies}; modo: {'doble faz' if duplex else 'simple faz'}\nTarifas: B/N $1.000/faz y color $1.500/faz\nTotal calculable confirmado: ARS "+format(known_total,",").replace(",",".")+(f"\nPendientes de página: {unknown_files}" if unknown_files else "")+"\nArchivos guardados en la bandeja privada. Abrir: https://catalogo-app-zm3w.onrender.com/admin/pedidos"
     telegram_sent=False;token=os.environ.get("TELEGRAM_BOT_TOKEN","").strip();chat_id=os.environ.get("TELEGRAM_CHAT_ID","8899404755").strip()
     if token and chat_id:
         try:
