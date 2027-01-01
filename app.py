@@ -2623,6 +2623,88 @@ def api_ruiz_print_order():
         except Exception:app.logger.exception("Telegram print-order notice failed")
     return jsonify(ok=True,id=order_id,pages_counted=known_pages,unknown_files=unknown_files,known_total_ars=known_total,notification_sent=telegram_sent),201
 
+@app.route('/api/libreria/impresion-fotos-lote',methods=['POST'])
+def api_ruiz_photo_batch_order():
+    """Store a mixed-size Kodak/Mitsubishi batch of customer photos privately."""
+    if request.content_length and request.content_length>52*1024*1024:
+        return jsonify(ok=False,error="El pedido supera 52 MB. Enviá menos fotos o imágenes más livianas."),413
+    if not SUPABASE_URL or not SUPABASE_SERVICE_KEY or not RUÍZ_ORDER_ADMIN_PASSWORD:
+        return jsonify(ok=False,error="La recepción privada de pedidos todavía no está configurada."),503
+    now=datetime.now(ZoneInfo("America/Argentina/Salta"));peer=request.remote_addr or "unknown"
+    recent=[x for x in RUÍZ_ORDER_RATE_LIMIT.get(peer,[]) if (now-x).total_seconds()<600]
+    if len(recent)>=8:return jsonify(ok=False,error="Esperá unos minutos antes de volver a enviar."),429
+    name=" ".join((request.form.get("nombre") or "").split())[:100]
+    phone=" ".join((request.form.get("celular") or "").split())[:40]
+    notes="\n".join(line.strip() for line in (request.form.get("indicaciones") or "").splitlines() if line.strip())[:1000]
+    if not name or not phone:return jsonify(ok=False,error="Completá tu nombre y WhatsApp o celular."),400
+    photos=request.files.getlist("photos")
+    try:photo_data=json.loads(request.form.get("photo_data") or "[]")
+    except Exception:photo_data=[]
+    if not isinstance(photo_data,list) or not 1<=len(photos)<=40 or len(photo_data)!=len(photos):
+        return jsonify(ok=False,error="Adjuntá entre 1 y 40 fotos y elegí medida y cantidad para cada una."),400
+    prices={("Kodak","10 × 15 cm"):7500,("Kodak","15 × 15 cm"):9500,("Kodak","15 × 20 cm"):10500,("Mitsubishi","10 × 15 cm"):7000,("Mitsubishi","13 × 18 cm"):8000,("Mitsubishi","15 × 15 cm"):8000,("Mitsubishi","15 × 20 cm"):10500,("Mitsubishi","20 × 30 cm"):25000,("Mitsubishi","A4"):21500}
+    prepared=[];total_bytes=0;total_copies=0;total_ars=0
+    for i,(fs,choice) in enumerate(zip(photos,photo_data)):
+        original=(fs.filename or "").replace("\\","/").split("/")[-1].strip()
+        safe=secure_filename(original)[:150]
+        mime=(fs.mimetype or "").lower().split(";")[0].strip()
+        if not safe or mime not in ("image/jpeg","image/png","image/webp"):
+            return jsonify(ok=False,error=f"La foto {i+1} debe ser JPG, PNG o WebP."),400
+        brand=str(choice.get("brand") or "") if isinstance(choice,dict) else ""
+        size=str(choice.get("size") or "") if isinstance(choice,dict) else ""
+        try:copies=int(choice.get("copies",1)) if isinstance(choice,dict) else 0
+        except Exception:copies=0
+        price=prices.get((brand,size))
+        if not price or not 1<=copies<=100:
+            return jsonify(ok=False,error=f"Elegí una medida válida y entre 1 y 100 copias para la foto {i+1}."),400
+        raw=fs.read(12*1024*1024+1)
+        if not raw:return jsonify(ok=False,error=f"La foto {i+1} está vacía."),400
+        if len(raw)>12*1024*1024:return jsonify(ok=False,error=f"La foto {i+1} supera 12 MB."),413
+        try:
+            with Image.open(io.BytesIO(raw)) as im:
+                detected=im.format
+                if detected not in ("JPEG","PNG","WEBP") or im.width*im.height>40000000:raise ValueError()
+                im.verify()
+        except Exception:return jsonify(ok=False,error=f"La foto {i+1} no es una imagen JPG, PNG o WebP válida o supera 40 megapíxeles."),400
+        expected={"JPEG":"image/jpeg","PNG":"image/png","WEBP":"image/webp"}[detected]
+        if mime!=expected:return jsonify(ok=False,error=f"El formato de la foto {i+1} no coincide con el archivo."),400
+        ext={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"}[mime]
+        total_bytes+=len(raw);total_copies+=copies;total_ars+=price*copies
+        prepared.append({"original":original[:220],"safe":safe,"ext":ext,"mime":mime,"raw":raw,"size":len(raw),"brand":brand,"size_label":size,"copies":copies,"unit_price_ars":price,"subtotal_ars":price*copies})
+    if total_bytes>45*1024*1024:return jsonify(ok=False,error="Las fotos superan 45 MB en total. Quitá algunas o elegí imágenes más livianas."),413
+    RUÍZ_ORDER_RATE_LIMIT[peer]=recent+[now]
+    order_id=now.strftime("%Y%m%d-%H%M%S-")+uuid.uuid4().hex[:10]
+    ticket=["PEDIDO DE IMPRESIÓN DE FOTOS · LIBRERÍA RUÍZ",f"Cliente: {name}",f"WhatsApp/celular: {phone}",f"Fotos: {len(prepared)} · copias en total: {total_copies}","Importes de referencia: confirmar antes de imprimir."]
+    if notes:ticket.append("Indicaciones: "+notes)
+    for i,x in enumerate(prepared,1):ticket.append(f"{i}. {x['original']} · {x['brand']} térmica · {x['size_label']} · {x['copies']} copia(s) × ARS {x['unit_price_ars']:,} = ARS {x['subtotal_ars']:,}".replace(",","."))
+    ticket.append("Total estimado de referencia: ARS "+format(total_ars,",").replace(",","."))
+    ticket.append("Las fotos se guardan en el buzón privado. Confirmar disponibilidad, encuadre, plazo y total antes de imprimir.")
+    obj={"id":order_id,"created_at":now.isoformat(timespec="seconds"),"text":"\n".join(ticket),"items":[],"files":[],"status":"nuevo","type":"impresion_fotos_lote","summary":{"name":name,"phone":phone,"photos":len(prepared),"copies":total_copies,"bytes":total_bytes,"estimated_total_ars":total_ars,"notes":notes}}
+    uploaded=[]
+    try:
+        for i,x in enumerate(prepared,1):
+            path=f"orders/{order_id}/photo_{i:02d}.{x['ext']}"
+            with _ruiz_private_storage_request(path,"POST",x["raw"],x["mime"]) as response:response.read()
+            uploaded.append(path)
+            obj["files"].append({"kind":"photo","path":path,"filename":x["safe"],"name":x["original"],"mime":x["mime"],"size":x["size"],"brand":x["brand"],"size_label":x["size_label"],"copies":x["copies"],"unit_price_ars":x["unit_price_ars"],"subtotal_ars":x["subtotal_ars"]})
+        with _ruiz_private_storage_request(f"orders/{order_id}/order.json","POST",json.dumps(obj,ensure_ascii=False).encode(),"application/json") as response:response.read()
+    except Exception:
+        app.logger.exception("Private photo batch storage failed")
+        for path in uploaded:
+            try:
+                req=urllib.request.Request(f"{SUPABASE_URL}/storage/v1/object/{RUÍZ_ORDERS_BUCKET}/{urllib.parse.quote(path,safe='/')}",method="DELETE",headers={"Authorization":f"Bearer {SUPABASE_SERVICE_KEY}","apikey":SUPABASE_SERVICE_KEY})
+                urllib.request.urlopen(req,timeout=10).read()
+            except Exception:pass
+        return jsonify(ok=False,error="No se guardó el pedido. Las fotos no quedaron en la bandeja; probá de nuevo."),503
+    notice=f"📸 Pedido de impresión de fotos · Librería Ruíz\nN° {order_id}\nCliente: {name} · {phone}\n{len(prepared)} fotos · {total_copies} copias\nTotal estimado de referencia: ARS "+format(total_ars,",").replace(",",".")+"\nFotos guardadas en la bandeja privada. Confirmar antes de imprimir.\nAbrir: https://catalogo-app-zm3w.onrender.com/admin/pedidos"
+    sent=False;token=os.environ.get("TELEGRAM_BOT_TOKEN","").strip();chat=os.environ.get("TELEGRAM_CHAT_ID","8899404755").strip()
+    if token and chat:
+        try:
+            req=urllib.request.Request("https://api.telegram.org/bot"+token+"/sendMessage",data=json.dumps({"chat_id":chat,"text":notice}).encode(),method="POST",headers={"Content-Type":"application/json"})
+            with urllib.request.urlopen(req,timeout=15) as response:sent=bool(json.loads(response.read().decode()).get("ok"))
+        except Exception:app.logger.exception("Telegram photo-batch notice failed")
+    return jsonify(ok=True,id=order_id,photos=len(prepared),copies=total_copies,estimated_total_ars=total_ars,notification_sent=sent),201
+
 @app.route('/api/libreria/pedido-completo',methods=['POST'])
 def api_libreria_pedido_completo():
     # Privately persist a Librería Ruiz order and its optional media, then alert Telegram.
@@ -2737,7 +2819,7 @@ def ruiz_orders_file(order_id,kind,file_index=None):
         app.logger.exception("Private order attachment download failed")
         return "No se pudo abrir el adjunto",503
 
-_RUIZ_ORDERS_PAGE='''<!doctype html><html lang="es"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Pedidos privados · Librería Ruiz</title><body style="font:15px system-ui;background:#edf3f8;margin:0;color:#193750"><header style="background:#dceafa;padding:18px max(18px,calc((100% - 860px)/2));display:flex;justify-content:space-between;align-items:center"><h1 style="font-size:22px;margin:0">📥 Pedidos de Librería Ruiz</h1><form action="/admin/pedidos/logout" method="post"><button>Salir</button></form></header><main style="max-width:860px;margin:20px auto;padding:0 14px">{% if error %}<p>{{error}}</p>{% elif not orders %}<p style="background:white;padding:20px;border-radius:12px">Todavía no hay pedidos.</p>{% endif %}{% for o in orders %}<article style="background:white;padding:18px;margin:12px 0;border-radius:14px;box-shadow:0 2px 8px #1231"><h2 style="font-size:17px">Pedido {{o.id}}</h2><p>{{o.created_at}}</p>{% if o['items'] %}<h3>Productos</h3><ul>{% for i in o['items'] %}<li>{{i.qty}} × {{i.name}} ({{i.code}})</li>{% endfor %}</ul>{% endif %}{% if o.text %}<h3>Texto del cliente</h3><pre style="white-space:pre-wrap;font:inherit;background:#f5f8fb;padding:12px;border-radius:8px">{{o.text}}</pre>{% endif %}{% for f in o['files'] %}<p>{% if f['kind']=='photo' %}<strong>Foto:</strong>{% elif f['kind']=='audio' %}<strong>Audio:</strong>{% else %}<strong>Archivo {{loop.index}}:</strong> {{f.get('name',f.get('filename','documento'))}} · {{f.get('pages') if f.get('pages') else 'páginas a confirmar'}} · {{'Color' if f.get('mode')=='color' else ('B/N' if f.get('mode')=='bn' else ('Color + B/N (dos juegos)' if f.get('mode')=='ambos' else ''))}}{% endif %} <a href="/admin/pedidos/archivo/{{o.id}}/{{f['kind']}}{% if f['kind']=='print_file' %}/{{loop.index0}}{% endif %}">Abrir adjunto ({{(f['size']/1024)|round|int}} KB)</a></p>{% endfor %}</article>{% endfor %}</main></body></html>'''
+_RUIZ_ORDERS_PAGE='''<!doctype html><html lang="es"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Pedidos privados · Librería Ruiz</title><body style="font:15px system-ui;background:#edf3f8;margin:0;color:#193750"><header style="background:#dceafa;padding:18px max(18px,calc((100% - 860px)/2));display:flex;justify-content:space-between;align-items:center"><h1 style="font-size:22px;margin:0">📥 Pedidos de Librería Ruiz</h1><form action="/admin/pedidos/logout" method="post"><button>Salir</button></form></header><main style="max-width:860px;margin:20px auto;padding:0 14px">{% if error %}<p>{{error}}</p>{% elif not orders %}<p style="background:white;padding:20px;border-radius:12px">Todavía no hay pedidos.</p>{% endif %}{% for o in orders %}<article style="background:white;padding:18px;margin:12px 0;border-radius:14px;box-shadow:0 2px 8px #1231"><h2 style="font-size:17px">Pedido {{o.id}}</h2><p>{{o.created_at}}</p>{% if o['items'] %}<h3>Productos</h3><ul>{% for i in o['items'] %}<li>{{i.qty}} × {{i.name}} ({{i.code}})</li>{% endfor %}</ul>{% endif %}{% if o.text %}<h3>Texto del cliente</h3><pre style="white-space:pre-wrap;font:inherit;background:#f5f8fb;padding:12px;border-radius:8px">{{o.text}}</pre>{% endif %}{% for f in o['files'] %}<p>{% if f['kind']=='photo' %}<strong>Foto:</strong>{% if f.get('brand') %} {{f.get('name')}} · {{f.get('brand')}} térmica · {{f.get('size_label')}} · {{f.get('copies')}} copia(s) · ARS {{f.get('subtotal_ars')}}{% endif %}{% elif f['kind']=='audio' %}<strong>Audio:</strong>{% else %}<strong>Archivo {{loop.index}}:</strong> {{f.get('name',f.get('filename','documento'))}} · {{f.get('pages') if f.get('pages') else 'páginas a confirmar'}} · {{'Color' if f.get('mode')=='color' else ('B/N' if f.get('mode')=='bn' else ('Color + B/N (dos juegos)' if f.get('mode')=='ambos' else ''))}}{% endif %} <a href="/admin/pedidos/archivo/{{o.id}}/{{f['kind']}}{% if f['kind']=='print_file' or (o.get('type')=='impresion_fotos_lote' and f['kind']=='photo') %}/{{loop.index0}}{% endif %}">Abrir adjunto ({{(f['size']/1024)|round|int}} KB)</a></p>{% endfor %}</article>{% endfor %}</main></body></html>'''
 
 @app.route('/admin/login',methods=['GET','POST'])
 def admin_login():
